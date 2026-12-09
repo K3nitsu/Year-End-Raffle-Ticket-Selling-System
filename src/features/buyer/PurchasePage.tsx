@@ -6,7 +6,7 @@ import { PurchaseForm } from './PurchaseForm';
 import { formatPeso } from '../../lib/pricing';
 import { formatDateTime } from '../../lib/format';
 import { publicAssetUrl } from '../../lib/supabase';
-import { CapacityBar, CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
+import { CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
 
 export function PurchasePage() {
@@ -94,16 +94,6 @@ export function PurchasePage() {
                   </div>
                 ) : null}
               </div>
-              {availability ? (
-                <div style={{ maxWidth: 560 }}>
-                  <CapacityBar
-                    dark
-                    sold={availability.sold}
-                    reserved={availability.reserved}
-                    capacity={availability.capacity}
-                  />
-                </div>
-              ) : null}
             </div>
             <div className="col-lg-5">
               <div className="hero-panel d-none d-lg-block">
