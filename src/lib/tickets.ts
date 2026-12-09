@@ -47,3 +47,22 @@ export function reconcileInventory(soldTicketNumbers: Iterable<number>, reserved
   }
   return { capacity: TICKET_CAPACITY, sold, reserved, available };
 }
+
+/** Formats ticket numbers as compact ranges, for example "751-753, 760". */
+export function formatTicketRanges(numbers: Iterable<number>): string {
+  const sorted = Array.from(new Set(numbers)).sort((a, b) => a - b);
+  const parts: string[] = [];
+  let start: number | null = null;
+  let previous: number | null = null;
+  for (const value of sorted) {
+    if (start === null) {
+      start = value;
+    } else if (previous !== null && value !== previous + 1) {
+      parts.push(start === previous ? String(start) : `${start}-${previous}`);
+      start = value;
+    }
+    previous = value;
+  }
+  if (start !== null && previous !== null) parts.push(start === previous ? String(start) : `${start}-${previous}`);
+  return parts.join(', ');
+}

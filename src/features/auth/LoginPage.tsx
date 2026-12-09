@@ -22,8 +22,9 @@ export function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setFormError(null);
     try {
+      // The effect above redirects once the staff profile has loaded. Navigating
+      // here raced the profile check and bounced back to this page.
       await signIn(values.email.trim(), values.password);
-      navigate('/staff', { replace: true });
     } catch {
       setFormError('Sign in failed. Check your email and password.');
     }

@@ -39,8 +39,14 @@ export function EmailOutboxPage() {
       body: { outboxId: row.id },
     });
     setBusyId(null);
-    if (functionError || data?.error) {
-      setError(data?.error ?? functionError?.message ?? 'The email could not be sent.');
+    const result = (data?.results as Array<{ status: string; error?: string }> | undefined)?.[0];
+    if (functionError || data?.error || !result || result.status !== 'SENT') {
+      setError(
+        data?.error ??
+          result?.error ??
+          (functionError ? functionError.message : null) ??
+          'The email was not sent. Check the error column and try again.',
+      );
       void load();
       return;
     }

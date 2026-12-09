@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { formatDateTime } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
-import { StatusBadge } from '../../components/UI';
+import { StatusBadge, TicketChips } from '../../components/UI';
 import type { PurchaseStatusView } from '../../types';
 
 export function PurchaseStatusPage() {
@@ -65,8 +65,10 @@ export function PurchaseStatusPage() {
             value={token}
             onChange={(event) => setToken(event.target.value)}
             autoComplete="off"
+            spellCheck={false}
+            placeholder="Paste the token from your status link"
           />
-          <button className="btn btn-primary" type="submit" disabled={busy}>
+          <button className="btn btn-primary text-nowrap px-4" type="submit" disabled={busy}>
             {busy ? 'Checking\u2026' : 'Check status'}
           </button>
         </div>
@@ -80,41 +82,71 @@ export function PurchaseStatusPage() {
 
       {result ? (
         <div className="card-clean p-4">
-          <div className="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-3">
-            <h2 className="h5 fw-bold mb-0">{result.purchase_reference}</h2>
+          <div className="d-flex flex-wrap justify-content-between gap-2 align-items-center mb-4">
+            <div>
+              <div className="small text-secondary">Purchase reference</div>
+              <h2 className="h4 fw-bold mb-0 mono">{result.purchase_reference}</h2>
+            </div>
             <StatusBadge status={result.status} />
           </div>
+
+          <ol className="timeline mb-4" aria-label="Purchase progress">
+            <li className="done">
+              <span className="node">{'\u2713'}</span>
+              Submitted
+            </li>
+            <li className={result.status === 'PENDING' ? 'current' : 'done'}>
+              <span className="node">{result.status === 'PENDING' ? '2' : '\u2713'}</span>
+              Payment check
+            </li>
+            <li className={result.status === 'APPROVED' ? 'done' : result.status === 'REJECTED' ? 'failed' : ''}>
+              <span className="node">
+                {result.status === 'APPROVED' ? '\u2713' : result.status === 'REJECTED' ? '\u2715' : '3'}
+              </span>
+              {result.status === 'REJECTED' ? 'Not approved' : 'Tickets assigned'}
+            </li>
+          </ol>
+
+          {result.status === 'APPROVED' && result.ticket_numbers.length > 0 ? (
+            <div className="mb-4">
+              <div className="small fw-semibold mb-2">
+                Your ticket number{result.ticket_numbers.length === 1 ? '' : 's'}
+              </div>
+              <TicketChips numbers={result.ticket_numbers} />
+            </div>
+          ) : null}
+
+          {result.status === 'PENDING' ? (
+            <div className="alert alert-warning small">
+              Your screenshot is under manual verification. Ticket numbers are assigned after approval.
+            </div>
+          ) : null}
+          {result.status === 'REJECTED' ? (
+            <div className="alert alert-danger small">
+              <strong>Not approved.</strong> {result.rejection_reason ?? 'Contact the organizers for details.'}
+            </div>
+          ) : null}
+
           <dl className="row small mb-0">
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Name</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{result.buyer_full_name}</dd>
-            <dt className="col-5 col-sm-4 text-secondary fw-normal">Program</dt>
-            <dd className="col-7 col-sm-8 fw-semibold">{result.program}</dd>
-            <dt className="col-5 col-sm-4 text-secondary fw-normal">Section</dt>
-            <dd className="col-7 col-sm-8 fw-semibold">{result.section}</dd>
+            <dt className="col-5 col-sm-4 text-secondary fw-normal">Program and section</dt>
+            <dd className="col-7 col-sm-8 fw-semibold">
+              {result.program}, {result.section}
+            </dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Tickets</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{result.quantity}</dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Amount</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{formatPeso(result.total_amount)}</dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Submitted</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{formatDateTime(result.created_at)}</dd>
-            <dt className="col-5 col-sm-4 text-secondary fw-normal">Ticket numbers</dt>
-            <dd className="col-7 col-sm-8 fw-semibold">
-              {result.status === 'APPROVED' && result.ticket_numbers.length > 0
-                ? result.ticket_numbers.join(', ')
-                : 'Not assigned yet'}
-            </dd>
+            {result.reviewed_at ? (
+              <>
+                <dt className="col-5 col-sm-4 text-secondary fw-normal">Reviewed</dt>
+                <dd className="col-7 col-sm-8 fw-semibold">{formatDateTime(result.reviewed_at)}</dd>
+              </>
+            ) : null}
           </dl>
-
-          {result.status === 'PENDING' ? (
-            <p className="small text-secondary mt-3 mb-0">
-              Your screenshot is under manual verification. Ticket numbers are not assigned yet.
-            </p>
-          ) : null}
-          {result.status === 'REJECTED' ? (
-            <div className="alert alert-danger small mt-3 mb-0">
-              <strong>Rejected.</strong> {result.rejection_reason ?? 'Contact the organizers for details.'}
-            </div>
-          ) : null}
         </div>
       ) : null}
 

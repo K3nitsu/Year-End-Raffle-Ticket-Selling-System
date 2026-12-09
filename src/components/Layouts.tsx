@@ -12,18 +12,23 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="public-hero">
-        <div className="container py-3 d-flex justify-content-between align-items-center">
-          <Link to="/" className="text-white text-decoration-none fw-bold">
-            BSCpE Year-End Raffle
+      <header className="public-hero public-header">
+        <div className="container py-3 d-flex justify-content-between align-items-center gap-2">
+          <Link to="/" className="brand-mark">
+            <span className="logo" aria-hidden="true">
+              CpE
+            </span>
+            <span>
+              <span className="full">BSCpE </span>Year-End Raffle
+            </span>
           </Link>
-          <nav className="d-flex gap-3 small">
-            <Link to="/status" className="text-white-50 text-decoration-none">
-              Check purchase status
-            </Link>
-            <Link to="/staff/login" className="text-white-50 text-decoration-none">
-              Staff sign in
-            </Link>
+          <nav className="d-flex gap-1 small" aria-label="Main">
+            <NavLink to="/status" className="nav-link-soft">
+              Check status
+            </NavLink>
+            <NavLink to="/staff/login" className="nav-link-soft">
+              Staff
+            </NavLink>
           </nav>
         </div>
       </header>
@@ -41,13 +46,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 }
 
 const NAV_ITEMS = [
-  { to: '/staff', label: 'Overview', end: true, permission: null },
-  { to: '/staff/purchases', label: 'Purchases', end: false, permission: null },
-  { to: '/staff/inventory', label: 'Ticket inventory', end: false, permission: null },
-  { to: '/staff/settings', label: 'Raffle settings', end: false, permission: 'settings:edit' as const },
-  { to: '/staff/team', label: 'Staff accounts', end: false, permission: 'staff:manage' as const },
-  { to: '/staff/emails', label: 'Email delivery', end: false, permission: 'email:view' as const },
-  { to: '/staff/audit', label: 'Audit log', end: false, permission: 'audit:view' as const },
+  { to: '/staff', label: 'Overview', icon: '\u25A6', end: true, permission: null },
+  { to: '/staff/purchases', label: 'Purchases', icon: '\u2630', end: false, permission: null },
+  { to: '/staff/inventory', label: 'Ticket inventory', icon: '#', end: false, permission: null },
+  { to: '/staff/settings', label: 'Raffle settings', icon: '\u2699', end: false, permission: 'settings:edit' as const },
+  { to: '/staff/team', label: 'Staff accounts', icon: '\u263A', end: false, permission: 'staff:manage' as const },
+  { to: '/staff/emails', label: 'Email delivery', icon: '\u2709', end: false, permission: 'email:view' as const },
+  { to: '/staff/audit', label: 'Audit log', icon: '\u2261', end: false, permission: 'audit:view' as const },
 ];
 
 export function AdminLayout() {
@@ -61,9 +66,16 @@ export function AdminLayout() {
   return (
     <div className="admin-shell">
       <aside className="admin-nav">
-        <div className="brand">
-          BSCpE Raffle
-          <div className="small fw-normal text-white-50">{ROLE_LABELS[profile.role]}</div>
+        <div className="brand d-flex align-items-center gap-2">
+          <span className="brand-mark">
+            <span className="logo" aria-hidden="true">
+              CpE
+            </span>
+          </span>
+          <span>
+            BSCpE Raffle
+            <div className="small fw-normal text-white-50">{ROLE_LABELS[profile.role]}</div>
+          </span>
         </div>
         <nav aria-label="Staff navigation">
           {items.map((item) => (
@@ -73,6 +85,9 @@ export function AdminLayout() {
               end={item.end}
               className={({ isActive }) => (isActive ? 'active' : '')}
             >
+              <span className="nav-icon" aria-hidden="true">
+                {item.icon}
+              </span>
               {item.label}
             </NavLink>
           ))}
@@ -108,7 +123,7 @@ export function RequireRole({
   children: ReactNode;
 }) {
   const { profile, status } = useAuth();
-  if (status === 'loading') return <div className="p-4">Loading\u2026</div>;
+  if (status === 'loading') return <div className="p-4">Loading{'\u2026'}</div>;
   if (!profile || !roles.includes(profile.role)) {
     return (
       <div className="container py-5">

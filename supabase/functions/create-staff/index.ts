@@ -26,7 +26,7 @@ Deno.serve(async (request) => {
 
     const admin = serviceClient();
 
-    const { data: existing } = await admin.from('staff_profiles').select('id').ilike('email', email).maybeSingle();
+    const { data: existing } = await admin.from('staff_profiles').select('id').eq('email', email).maybeSingle();
     if (existing) return json({ error: 'A staff account with this email already exists.' }, 409);
 
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {

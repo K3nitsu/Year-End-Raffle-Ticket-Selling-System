@@ -20,7 +20,7 @@ function StaffGate() {
   if (status === 'loading') {
     return (
       <div className="container py-5">
-        <Loading label="Checking your session\u2026" />
+        <Loading label={'Checking your session\u2026'} />
       </div>
     );
   }

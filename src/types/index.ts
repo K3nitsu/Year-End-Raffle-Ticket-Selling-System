@@ -67,6 +67,8 @@ export interface DashboardStats {
   reserved: number;
   available: number;
   pending: number;
+  /** Pending purchases whose reservation already expired (older databases omit it). */
+  pending_expired?: number;
   approved: number;
   rejected: number;
   total_submissions: number;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   allTicketNumbers,
   availableNumbers,
+  formatTicketRanges,
   isValidTicketNumber,
   pickTicketNumbers,
   reconcileInventory,
@@ -59,5 +60,12 @@ describe('ticket inventory', () => {
 
   it('detects an overbooked inventory', () => {
     expect(() => reconcileInventory([], 126)).toThrow('overbooked');
+  });
+
+  it('formats ticket numbers as compact ranges', () => {
+    expect(formatTicketRanges([])).toBe('');
+    expect(formatTicketRanges([751])).toBe('751');
+    expect(formatTicketRanges([753, 751, 752, 760, 762, 761, 770])).toBe('751-753, 760-762, 770');
+    expect(formatTicketRanges([751, 751, 752])).toBe('751-752');
   });
 });

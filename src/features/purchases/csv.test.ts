@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PURCHASE_EXPORT_COLUMNS, toCsv } from './csv';
+import { PURCHASE_EXPORT_COLUMNS, purchaseSearchFilter, toCsv } from './csv';
 import type { Purchase } from '../../types';
 
 const purchase: Purchase = {
@@ -41,5 +41,25 @@ describe('purchase CSV export', () => {
     const csv = toCsv([purchase], PURCHASE_EXPORT_COLUMNS);
     expect(csv).toContain('YR-ABCDEF1234');
     expect(csv).toContain('APPROVED');
+  });
+
+  it('lists the assigned ticket numbers as ranges', () => {
+    const csv = toCsv(
+      [{ ...purchase, raffle_tickets: [{ ticket_number: 752 }, { ticket_number: 751 }] }],
+      PURCHASE_EXPORT_COLUMNS,
+    );
+    expect(csv.split('\r\n')[0]).toContain('Ticket numbers');
+    expect(csv).toContain('751-752');
+  });
+
+  it('neutralises spreadsheet formulas in buyer text', () => {
+    const csv = toCsv([{ ...purchase, buyer_full_name: '=HYPERLINK("http://x")' }], PURCHASE_EXPORT_COLUMNS);
+    expect(csv).toContain(`"'=HYPERLINK(""http://x"")"`);
+    expect(csv).not.toMatch(/,=HYPERLINK/);
+  });
+
+  it('builds a safe search filter', () => {
+    expect(purchaseSearchFilter('   ')).toBeNull();
+    expect(purchaseSearchFilter('ju,an()')).toContain('buyer_full_name.ilike.%juan%');
   });
 });

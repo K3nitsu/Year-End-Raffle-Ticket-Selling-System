@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { formatPeso } from '../../lib/pricing';
-import { EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
+import { CapacityBar, EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
 import { can } from '../../lib/permissions';
 import type { DashboardStats } from '../../types';
@@ -42,34 +42,57 @@ export function DashboardPage() {
       </header>
 
       {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
-      {loading ? <Loading label="Loading statistics\u2026" /> : null}
+      {loading ? <Loading label={'Loading statistics\u2026'} /> : null}
 
       {stats ? (
         <>
+          <div className="card-clean p-4 mb-3">
+            <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+              <div>
+                <div className="stat-label small text-uppercase text-secondary fw-semibold">Tickets sold</div>
+                <div className="d-flex align-items-baseline gap-2">
+                  <span className="display-6 fw-bold">{stats.sold}</span>
+                  <span className="text-secondary">of {stats.capacity}</span>
+                  <span className="badge text-bg-light border ms-1">
+                    {Math.round((stats.sold / Math.max(1, stats.capacity)) * 100)}%
+                  </span>
+                </div>
+              </div>
+              <div className="text-end">
+                <div className="stat-label small text-uppercase text-secondary fw-semibold">Approved sales</div>
+                <div className="fs-3 fw-bold" style={{ color: 'var(--brand)' }}>
+                  {formatPeso(stats.approved_sales)}
+                </div>
+              </div>
+            </div>
+            <CapacityBar sold={stats.sold} reserved={stats.reserved} capacity={stats.capacity} />
+          </div>
+
+          {stats.pending_expired ? (
+            <InlineAlert tone="warning">
+              {stats.pending_expired} pending purchase{stats.pending_expired === 1 ? ' has' : 's have'} an expired
+              reservation. Reject {stats.pending_expired === 1 ? 'it' : 'them'} or ask a Super Admin to renew before
+              approving.
+            </InlineAlert>
+          ) : null}
+
           <div className="row g-3 mb-4">
             <div className="col-6 col-lg-3">
-              <StatCard label="Tickets sold" value={`${stats.sold} / ${stats.capacity}`} hint="Approved only" />
+              <StatCard accent="gold" label="Pending review" value={stats.pending} hint="Needs a staff decision" />
             </div>
             <div className="col-6 col-lg-3">
-              <StatCard label="Reserved" value={stats.reserved} hint="Pending purchases with an active hold" />
+              <StatCard accent="blue" label="Reserved" value={stats.reserved} hint="Tickets held for pending purchases" />
             </div>
             <div className="col-6 col-lg-3">
-              <StatCard label="Available" value={stats.available} hint="Can still be requested" />
+              <StatCard accent="slate" label="Available" value={stats.available} hint="Can still be requested" />
             </div>
             <div className="col-6 col-lg-3">
-              <StatCard label="Pending review" value={stats.pending} hint="Needs a staff decision" />
-            </div>
-            <div className="col-6 col-lg-3">
-              <StatCard label="Approved purchases" value={stats.approved} />
-            </div>
-            <div className="col-6 col-lg-3">
-              <StatCard label="Rejected purchases" value={stats.rejected} />
-            </div>
-            <div className="col-6 col-lg-3">
-              <StatCard label="Total approved sales" value={formatPeso(stats.approved_sales)} />
-            </div>
-            <div className="col-6 col-lg-3">
-              <StatCard label="Submissions" value={stats.total_submissions} />
+              <StatCard
+                accent="green"
+                label="Purchases"
+                value={stats.total_submissions}
+                hint={`${stats.approved} approved \u00b7 ${stats.rejected} rejected`}
+              />
             </div>
           </div>
 

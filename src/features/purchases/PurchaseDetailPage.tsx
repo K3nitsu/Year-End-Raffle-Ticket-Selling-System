@@ -7,7 +7,7 @@ import { can } from '../../lib/permissions';
 import { formatDateTime, relativeExpiry } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
-import { ConfirmDialog, InlineAlert, Loading, StatusBadge } from '../../components/UI';
+import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
 import type { Purchase } from '../../types';
 
@@ -58,8 +58,11 @@ export function PurchaseDetailPage() {
         .from('purchases')
         .select('id', { count: 'exact', head: true })
         .eq('gcash_reference', row.gcash_reference)
-        .neq('id', row.id);
+        .neq('id', row.id)
+        .neq('status', 'REJECTED');
       setDuplicateReference((count ?? 0) > 0);
+    } else {
+      setDuplicateReference(false);
     }
 
     if (can(profile?.role, 'proof:view')) {
@@ -121,11 +124,12 @@ export function PurchaseDetailPage() {
       setError(safeErrorMessage(rpcError, 'The reservation could not be renewed.'));
       return;
     }
-    setNotice('Reservation renewed.');
+    setError(null);
+    setNotice('Reservation renewed. The purchase can be approved now.');
     void load();
   };
 
-  if (loading) return <Loading label="Loading purchase\u2026" />;
+  if (loading) return <Loading label={'Loading purchase\u2026'} />;
   if (!purchase) {
     return (
       <>
@@ -149,17 +153,22 @@ export function PurchaseDetailPage() {
       <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
         <div>
           <Link to="/staff/purchases" className="small text-decoration-none">
-            \u2190 Back to purchases
+            {'\u2190'} Back to purchases
           </Link>
-          <h1 className="h3 fw-bold mb-1 mt-1">{purchase.purchase_reference}</h1>
-          <StatusBadge status={purchase.status} />
+          <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
+            <h1 className="h3 fw-bold mb-0 mono">{purchase.purchase_reference}</h1>
+            <StatusBadge status={purchase.status} />
+          </div>
         </div>
         <div className="small text-secondary text-end">
           Submitted {formatDateTime(purchase.created_at)}
           {purchase.status === 'PENDING' ? (
             <>
               <br />
-              Reservation: {relativeExpiry(purchase.reservation_expires_at)}
+              Reservation:{' '}
+              <span className={expired ? 'text-danger fw-semibold' : 'fw-semibold'}>
+                {relativeExpiry(purchase.reservation_expires_at)}
+              </span>
             </>
           ) : null}
         </div>
@@ -201,7 +210,9 @@ export function PurchaseDetailPage() {
                     : 'Not accepted'}
               </dd>
               <dt className="col-5 text-secondary fw-normal">Ticket numbers</dt>
-              <dd className="col-7 fw-semibold">{tickets.length > 0 ? tickets.join(', ') : 'None assigned'}</dd>
+              <dd className="col-7 fw-semibold">
+                {tickets.length > 0 ? <TicketChips numbers={tickets} /> : 'None assigned'}
+              </dd>
               {purchase.reviewed_at ? (
                 <>
                   <dt className="col-5 text-secondary fw-normal">Reviewed</dt>
@@ -233,36 +244,54 @@ export function PurchaseDetailPage() {
         </div>
 
         <div className="col-lg-5">
-          <div className="card-clean p-4">
-            <h2 className="section-title mb-2">Review decision</h2>
+          <div className="card-clean p-4 decision-card">
+            <h2 className="section-title mb-3">Review decision</h2>
+            <div className="amount-callout mb-3">
+              <div className="small text-secondary">Expected GCash payment</div>
+              <div className="value">{formatPeso(purchase.total_amount)}</div>
+              <div className="small text-secondary">
+                {purchase.quantity} {'\u00d7'} {formatPeso(purchase.unit_price)}
+                {purchase.gcash_reference ? (
+                  <>
+                    {' \u00b7 Ref '}
+                    <span className="mono">{purchase.gcash_reference}</span>
+                  </>
+                ) : null}
+              </div>
+            </div>
             <p className="small text-secondary">
-              Compare the screenshot with the organizer GCash account and the expected amount before you decide.
+              Compare the screenshot with the organizer GCash account and this amount before you decide.
             </p>
 
             {!canReview ? (
               <p className="small text-secondary mb-0">Your role can view records only.</p>
             ) : purchase.status !== 'PENDING' ? (
               <p className="small text-secondary mb-0">This purchase is final. It cannot be changed here.</p>
-            ) : expired ? (
-              <>
-                <InlineAlert tone="warning">
-                  This reservation has expired. Approval is blocked. A Super Admin can renew it first.
-                </InlineAlert>
-                {canRenew ? (
-                  <button className="btn btn-outline-secondary btn-sm" onClick={() => void renew()} disabled={busy}>
-                    Renew reservation
-                  </button>
-                ) : null}
-              </>
             ) : (
-              <div className="d-flex flex-wrap gap-2">
-                <button className="btn btn-success btn-sm" onClick={() => setShowApprove(true)}>
-                  Approve purchase
-                </button>
-                <button className="btn btn-outline-danger btn-sm" onClick={() => setShowReject(true)}>
-                  Reject purchase
-                </button>
-              </div>
+              <>
+                {expired ? (
+                  <InlineAlert tone="warning">
+                    This reservation has expired, so approval is blocked.{' '}
+                    {canRenew ? 'Renew it first, or reject it.' : 'A Super Admin can renew it, or you can reject it.'}
+                  </InlineAlert>
+                ) : null}
+                <div className="d-grid gap-2">
+                  {expired ? (
+                    canRenew ? (
+                      <button className="btn btn-outline-primary" onClick={() => void renew()} disabled={busy}>
+                        Renew reservation
+                      </button>
+                    ) : null
+                  ) : (
+                    <button className="btn btn-success" onClick={() => setShowApprove(true)} disabled={busy}>
+                      {'\u2713'} Approve and assign {purchase.quantity} ticket{purchase.quantity === 1 ? '' : 's'}
+                    </button>
+                  )}
+                  <button className="btn btn-outline-danger" onClick={() => setShowReject(true)} disabled={busy}>
+                    Reject purchase
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
