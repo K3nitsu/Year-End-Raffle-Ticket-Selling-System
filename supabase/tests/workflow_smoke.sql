@@ -36,13 +36,13 @@ begin
   end;
   perform public.update_raffle_settings('{"ticket_price": 50, "gcash_number": "09170000000", "sales_status": "OPEN"}');
 
-  v_a := public.create_purchase('a@example.com', 'Smoke A', 3, null, '2026-12/smoke-a.png', 'smoke-key-a');
-  v_dup := public.create_purchase('a@example.com', 'Smoke A', 3, null, '2026-12/smoke-a.png', 'smoke-key-a');
+  v_a := public.create_purchase('a@example.com', 'Smoke A', 3, '1029384756001', '2026-12/smoke-a.png', 'smoke-key-a');
+  v_dup := public.create_purchase('a@example.com', 'Smoke A', 3, '1029384756001', '2026-12/smoke-a.png', 'smoke-key-a');
   if (v_dup ->> 'duplicate')::boolean is not true then raise exception 'FAIL: idempotent resubmit created a second purchase'; end if;
   if (v_a ->> 'total_amount')::numeric <> 150 then raise exception 'FAIL: total should be 150, got %', v_a ->> 'total_amount'; end if;
 
   -- The old signature (with a section) still works for browsers on the previous build.
-  v_b := public.create_purchase('b@example.com', 'Smoke B', 'Section 2-1', 2, null, '2026-12/smoke-b.png', 'smoke-key-b');
+  v_b := public.create_purchase('b@example.com', 'Smoke B', 'Section 2-1', 2, '1029384756002', '2026-12/smoke-b.png', 'smoke-key-b');
   if exists (select 1 from public.purchases where purchase_reference = v_b ->> 'purchase_reference' and (program is not null or section is not null)) then
     raise exception 'FAIL: program/section should no longer be stored';
   end if;

@@ -5,7 +5,6 @@ const valid = {
   email: 'juan@example.com',
   fullName: 'Juan Dela Cruz',
   quantity: 2,
-  gcashReference: '1234567890',
   paymentConfirmed: true,
   termsAccepted: true,
 };
@@ -58,17 +57,11 @@ describe('purchase form validation', () => {
     expect(createPurchaseSchema(125).safeParse({ ...valid, paymentConfirmed: false }).success).toBe(false);
   });
 
-  it('accepts an empty optional GCash reference but rejects unsafe characters', () => {
-    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '' }).success).toBe(true);
-    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '<script>' }).success).toBe(false);
-  });
-
   it('normalizes the payload without a program or section', () => {
     const payload = normalizePurchasePayload({
       email: '  JUAN@Example.com ',
       fullName: ' Juan Dela Cruz ',
       quantity: 2,
-      gcashReference: ' abc-123 ',
       paymentConfirmed: true,
       termsAccepted: true,
     });
@@ -76,12 +69,14 @@ describe('purchase form validation', () => {
     expect(payload).not.toHaveProperty('section');
     expect(payload.email).toBe('juan@example.com');
     expect(payload.fullName).toBe('Juan Dela Cruz');
-    expect(payload.gcashReference).toBe('ABC-123');
+    expect(payload).not.toHaveProperty('gcashReference');
   });
 
   it('uses a strict email pattern and GCash reference pattern', () => {
     expect(EMAIL_PATTERN.test('a b@example.com')).toBe(false);
+    expect(GCASH_REFERENCE_PATTERN.test('6028871884223')).toBe(true);
     expect(GCASH_REFERENCE_PATTERN.test('1234567890')).toBe(true);
-    expect(GCASH_REFERENCE_PATTERN.test('12')).toBe(false);
+    expect(GCASH_REFERENCE_PATTERN.test('4756')).toBe(false);
+    expect(GCASH_REFERENCE_PATTERN.test('60288718842234')).toBe(false);
   });
 });

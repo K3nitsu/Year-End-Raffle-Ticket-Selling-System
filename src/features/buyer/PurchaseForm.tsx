@@ -6,6 +6,8 @@ import { createPurchaseSchema, normalizePurchasePayload, type PurchaseFormValues
 import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
+import { readReceiptReference } from '../../lib/ocr';
+import { formatGcashReference } from '../../lib/gcashReference';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
 
 interface Props {
@@ -37,7 +39,6 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       email: '',
       fullName: '',
       quantity: 1,
-      gcashReference: '',
       paymentConfirmed: false,
       termsAccepted: false,
     },
@@ -49,6 +50,10 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
   const [serverError, setServerError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
+  const [reference, setReference] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const [readProgress, setReadProgress] = useState(0);
+  const readRun = useRef(0);
 
   const rawQuantity = Number(watch('quantity'));
   const quantity = Number.isInteger(rawQuantity) && rawQuantity >= 1 ? rawQuantity : 0;
@@ -65,9 +70,43 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const chooseFile = (next: File | null) => {
+  const chooseFile = async (next: File | null) => {
+    const run = ++readRun.current;
     setFile(next);
-    setFileError(next ? validateProofFile(next) : null);
+    setReference(null);
+    setServerError(null);
+    const problem = next ? validateProofFile(next) : null;
+    setFileError(problem);
+    if (!next || problem) return;
+
+    if (!(await sniffImageType(next))) {
+      if (run === readRun.current) {
+        setFileError('This file is not a real JPEG, PNG or WebP image. Upload the screenshot itself.');
+      }
+      return;
+    }
+
+    setReading(true);
+    setReadProgress(0);
+    try {
+      const result = await readReceiptReference(next, (fraction) => {
+        if (run === readRun.current) setReadProgress(fraction);
+      });
+      if (run !== readRun.current) return;
+      if (result.reference) {
+        setReference(result.reference);
+      } else {
+        setFileError(
+          'We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped, with the Ref No. clearly visible. If it still fails, you can buy in person at the SSC Office.',
+        );
+      }
+    } catch {
+      if (run === readRun.current) {
+        setFileError('Your receipt could not be checked on this device. Try again, or use another browser.');
+      }
+    } finally {
+      if (run === readRun.current) setReading(false);
+    }
   };
 
   const stepQuantity = (delta: number) => {
@@ -86,6 +125,13 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     const problem = validateProofFile(file);
     if (problem) {
       setFileError(problem);
+      return;
+    }
+    if (reading) return;
+    if (!reference) {
+      setFileError(
+        'We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped, with the Ref No. clearly visible.',
+      );
       return;
     }
     const realType = await sniffImageType(file);
@@ -113,7 +159,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       p_email: payload.email,
       p_full_name: payload.fullName,
       p_quantity: payload.quantity,
-      p_gcash_reference: payload.gcashReference,
+      p_gcash_reference: reference,
       p_payment_proof_path: path,
       p_idempotency_key: idempotencyKey.current,
     });
@@ -126,9 +172,14 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       return;
     }
 
-    const result = data as CreatePurchaseResult;
+    const result = data as CreatePurchaseResult | null;
+    if (!result || !result.purchase_reference) {
+      setServerError('Your purchase could not be confirmed. Please try again.');
+      return;
+    }
     reset();
     setFile(null);
+    setReference(null);
     onSubmitted(result);
   };
 
@@ -238,21 +289,6 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         </div>
       </div>
 
-      <div className="mb-3">
-        <label className="form-label small fw-semibold" htmlFor="gcashReference">
-          GCash reference number <span className="text-secondary fw-normal">(optional)</span>
-        </label>
-        <input
-          id="gcashReference"
-          type="text"
-          placeholder="e.g. 1029384756"
-          className={`form-control ${errors.gcashReference ? 'is-invalid' : ''}`}
-          {...register('gcashReference')}
-        />
-        <div className="form-text">Use the reference shown in your GCash receipt. It helps the reviewer.</div>
-        {errors.gcashReference ? <div className="invalid-feedback d-block">{errors.gcashReference.message}</div> : null}
-      </div>
-
       <div className="form-divider" />
 
       <p className="form-step">
@@ -273,7 +309,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
           onDrop={(event) => {
             event.preventDefault();
             setDragging(false);
-            chooseFile(event.dataTransfer.files?.[0] ?? null);
+            void chooseFile(event.dataTransfer.files?.[0] ?? null);
           }}
         >
           {preview && !fileError ? (
@@ -302,10 +338,30 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
             id="proof"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+            onChange={(event) => void chooseFile(event.target.files?.[0] ?? null)}
           />
         </div>
         {fileError ? <div className="invalid-feedback d-block">{fileError}</div> : null}
+        {reading ? (
+          <div className="ocr-status" role="status">
+            <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+            <span>
+              Checking your receipt for the GCash Ref No.{'\u2026'}
+              {readProgress > 0 ? ` ${Math.round(readProgress * 100)}%` : ''}
+            </span>
+          </div>
+        ) : reference && !fileError ? (
+          <div className="ocr-status ok" role="status">
+            <span aria-hidden="true">{'\u2713'}</span>
+            <span>
+              GCash Ref No. found: <strong className="mono">{formatGcashReference(reference)}</strong>
+            </span>
+          </div>
+        ) : null}
+        <div className="form-text">
+          Upload the whole receipt. The Ref No. must be clearly visible. A receipt that was already used cannot be used
+          again.
+        </div>
       </div>
 
       <div className="form-check mb-4">
@@ -346,7 +402,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         ) : null}
       </div>
 
-      <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting}>
+      <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting || reading}>
         {isSubmitting ? (
           <>
             <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
@@ -358,6 +414,9 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       </button>
       <p className="small text-secondary mt-3 mb-0 text-center">
         Your purchase starts as pending. Ticket numbers are given only after a staff member checks your GCash payment.
+      </p>
+      <p className="small text-danger mt-2 mb-0 text-center">
+        Fake or edited receipts are rejected and the email used is banned from the raffle.
       </p>
     </form>
   );

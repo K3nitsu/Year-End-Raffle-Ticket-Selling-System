@@ -9,6 +9,7 @@ import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
+import { formatGcashReference } from '../../lib/gcashReference';
 import type { Purchase } from '../../types';
 
 export function PurchaseDetailPage() {
@@ -25,6 +26,8 @@ export function PurchaseDetailPage() {
   const [showApprove, setShowApprove] = useState(false);
   const [showReject, setShowReject] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [markFake, setMarkFake] = useState(false);
+  const [ban, setBan] = useState<{ reason: string; banned_at: string } | null>(null);
 
   const {
     register,
@@ -52,6 +55,13 @@ export function PurchaseDetailPage() {
       .eq('purchase_id', row.id)
       .order('ticket_number');
     setTickets(((ticketRows as Array<{ ticket_number: number }> | null) ?? []).map((item) => item.ticket_number));
+
+    const { data: banRow } = await supabase
+      .from('banned_buyers')
+      .select('reason, banned_at')
+      .eq('email_normalized', (row.buyer_email || '').trim().toLowerCase())
+      .maybeSingle();
+    setBan((banRow as { reason: string; banned_at: string } | null) ?? null);
 
     if (row.gcash_reference) {
       const { count } = await supabase
@@ -101,17 +111,40 @@ export function PurchaseDetailPage() {
     if (!purchase) return;
     setBusy(true);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('reject_purchase', {
-      p_purchase_id: purchase.id,
-      p_reason: values.reason.trim(),
-    });
+    const { data: result, error: rpcError } = await supabase.rpc(
+      markFake ? 'reject_purchase_as_fake' : 'reject_purchase',
+      { p_purchase_id: purchase.id, p_reason: values.reason.trim() },
+    );
     setBusy(false);
     setShowReject(false);
     if (rpcError) {
       setError(safeErrorMessage(rpcError, 'The purchase could not be rejected.'));
       return;
     }
-    setNotice('Rejected. The reservation is released and no ticket numbers were assigned.');
+    if (markFake) {
+      const others = (result as { other_pending_rejected?: number } | null)?.other_pending_rejected ?? 0;
+      setNotice(
+        `Rejected as a fake payment. ${purchase.buyer_email} can no longer join the raffle` +
+          (others > 0 ? `, and ${others} other pending purchase(s) from this email were rejected.` : '.'),
+      );
+    } else {
+      setNotice('Rejected. The reservation is released and no ticket numbers were assigned.');
+    }
+    setMarkFake(false);
+    void load();
+  };
+
+  const unban = async () => {
+    if (!purchase) return;
+    setBusy(true);
+    setError(null);
+    const { error: rpcError } = await supabase.rpc('unban_buyer', { p_email: purchase.buyer_email });
+    setBusy(false);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError, 'The ban could not be removed.'));
+      return;
+    }
+    setNotice(`${purchase.buyer_email} can join the raffle again.`);
     void load();
   };
 
@@ -176,9 +209,24 @@ export function PurchaseDetailPage() {
 
       {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
       {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
+      {ban ? (
+        <InlineAlert tone="danger">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>
+              <strong>Banned buyer.</strong> This email can no longer join the raffle (fake payment found{' '}
+              {formatDateTime(ban.banned_at)}: {ban.reason}).
+            </span>
+            {canRenew ? (
+              <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy} onClick={() => void unban()}>
+                Remove ban
+              </button>
+            ) : null}
+          </div>
+        </InlineAlert>
+      ) : null}
       {duplicateReference ? (
         <InlineAlert tone="warning">
-          This GCash reference number also appears on another purchase. Check for a duplicate payment.
+          This GCash Ref No. also appears on another purchase. Check for a reused receipt before approving.
         </InlineAlert>
       ) : null}
 
@@ -195,8 +243,19 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
               <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
               <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
-              <dt className="col-5 text-secondary fw-normal">GCash reference</dt>
-              <dd className="col-7 fw-semibold">{purchase.gcash_reference ?? 'Not supplied'}</dd>
+              <dt className="col-5 text-secondary fw-normal">GCash Ref No.</dt>
+              <dd className="col-7 fw-semibold">
+                {purchase.gcash_reference ? (
+                  <>
+                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
+                    <div className="small text-secondary fw-normal">
+                      Read automatically from the screenshot. Check that it matches the receipt and your GCash history.
+                    </div>
+                  </>
+                ) : (
+                  'Not supplied'
+                )}
+              </dd>
               <dt className="col-5 text-secondary fw-normal">Payment status</dt>
               <dd className="col-7 fw-semibold">
                 {purchase.status === 'PENDING'
@@ -249,8 +308,8 @@ export function PurchaseDetailPage() {
                 {purchase.quantity} {'\u00d7'} {formatPeso(purchase.unit_price)}
                 {purchase.gcash_reference ? (
                   <>
-                    {' \u00b7 Ref '}
-                    <span className="mono">{purchase.gcash_reference}</span>
+                    {' \u00b7 Ref No. '}
+                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
                   </>
                 ) : null}
               </div>
@@ -327,12 +386,32 @@ export function PurchaseDetailPage() {
                 {...register('reason')}
               />
               {rejectErrors.reason ? <div className="invalid-feedback d-block">{rejectErrors.reason.message}</div> : null}
+              <div className="form-check mt-3">
+                <input
+                  className="form-check-input"
+                  type="checkbox"
+                  id="markFake"
+                  checked={markFake}
+                  onChange={(event) => setMarkFake(event.target.checked)}
+                />
+                <label className="form-check-label small" htmlFor="markFake">
+                  <strong>Fake, edited or reused payment.</strong> Ban {purchase.buyer_email} from the raffle and reject
+                  their other pending purchases.
+                </label>
+              </div>
               <div className="d-flex justify-content-end gap-2 mt-3">
-                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowReject(false)}>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={() => {
+                    setShowReject(false);
+                    setMarkFake(false);
+                  }}
+                >
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-danger btn-sm" disabled={busy}>
-                  {busy ? 'Rejecting\u2026' : 'Reject purchase'}
+                  {busy ? 'Rejecting\u2026' : markFake ? 'Reject and ban' : 'Reject purchase'}
                 </button>
               </div>
             </form>

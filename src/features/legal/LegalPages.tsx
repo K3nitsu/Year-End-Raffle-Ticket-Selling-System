@@ -58,7 +58,7 @@ export function PrivacyPage() {
       <ul>
         <li>Your full name and email address.</li>
         <li>How many tickets you request and the ticket numbers you receive.</li>
-        <li>Your GCash reference number, if you enter it.</li>
+        <li>The GCash reference number (Ref No.) on your receipt, which the website reads from your screenshot.</li>
         <li>
           The screenshot of your GCash receipt. It may show your GCash name, part of your mobile number, the amount
           and the date.
@@ -133,6 +133,10 @@ export function TermsPage() {
         <li>Each ticket costs {price}.</li>
         <li>Pay only through GCash, to the number and account name shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
+        <li>
+          The screenshot must show the whole receipt with the GCash Ref No. clearly visible. A receipt whose Ref No. is
+          missing, cropped or unreadable is not accepted, and each receipt can be used for only one purchase.
+        </li>
         <li>Payments sent to any other number or account are not our responsibility.</li>
       </ul>
 
@@ -173,7 +177,13 @@ export function TermsPage() {
       <h2 className="h5 fw-bold mt-4">6. Fair use</h2>
       <p>
         Do not submit fake or edited receipts, use someone else's details without permission, or try to break or
-        overload the website. We may cancel tickets linked to fraud.
+        overload the website.
+      </p>
+      <p>
+        <strong>If we find a fake, edited or reused payment, you can no longer join the raffle.</strong> The purchase
+        is rejected, the email you used is banned from buying more tickets, and your other pending purchases are
+        rejected too. We may also cancel tickets linked to the fraud. Fake payments are not refunded because no money
+        was received. If you think this is a mistake, contact the organizers.
       </p>
 
       <h2 className="h5 fw-bold mt-4">7. Changes</h2>
