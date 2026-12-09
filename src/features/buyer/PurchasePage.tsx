@@ -33,7 +33,7 @@ export function PurchasePage() {
         <div className="container py-4 py-lg-5">
           <div className="row g-4 align-items-center">
             <div className="col-lg-7">
-              <p className="eyebrow mb-2">BSCpE \u2022 Ticket numbers 751 to 875</p>
+              <p className="eyebrow mb-2">BSCpE &bull; Ticket numbers 751 to 875</p>
               <h1>{settings?.raffle_title || 'BSCpE Year-End Raffle'}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '46ch' }}>
                 {settings?.raffle_description ||
@@ -75,7 +75,7 @@ export function PurchasePage() {
       <section className="container py-4 py-lg-5">
         {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
         {loading ? (
-          <Loading label="Loading raffle details\u2026" />
+          <Loading label="Loading raffle details..." />
         ) : (
           <div className="row g-4">
             <div className="col-lg-5">
@@ -137,10 +137,7 @@ export function PurchasePage() {
 
             <div className="col-lg-7">
               {!settings ? (
-                <EmptyState
-                  title="Raffle settings are not ready"
-                  hint="The organizers have not published the details yet."
-                />
+                <EmptyState title="Raffle settings are not ready" hint="The organizers have not published the details yet." />
               ) : !salesOpen ? (
                 <div className="card-clean p-4">
                   <h2 className="section-title mb-2">Ticket sales are closed</h2>
