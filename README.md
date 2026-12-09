@@ -60,7 +60,8 @@ src/
   lib/              validation, pricing, tickets, permissions, files, format
   styles/
 supabase/
-  migrations/       0001 schema, 0002 RLS, 0003 functions, 0004 storage
+  migrations/       0001 schema, 0002 RLS, 0003 functions, 0004 storage, 0005 logic fixes
+  apply_all.sql     every migration + seed in one file (generated: npm run db:bundle)
   functions/        Edge Functions (Deno)
   tests/            pgTAP database tests
   seed.sql          safe defaults + Super Admin bootstrap notes
@@ -89,8 +90,9 @@ unit tests (Vitest).
    **anon public** key into `.env` as `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_ANON_KEY`. These two values are public; they are protected by RLS.
 2. Apply the migrations in order. Either:
-   - Dashboard, SQL Editor: paste each file from `supabase/migrations` in order
-     (0001, 0002, 0003, 0004), or
+   - Dashboard, SQL Editor: paste `supabase/apply_all.sql` (all migrations and the
+     seed in one file, safe to re-run), or paste each file from `supabase/migrations`
+     in order (0001, 0002, 0003a-c, 0004, 0005), or
    - CLI: `supabase link --project-ref <ref>` then `supabase db push`.
 3. Run `supabase/seed.sql` (adds the single settings row as `DRAFT`).
 4. Create the first Super Admin:
@@ -187,7 +189,8 @@ These rules exist in three places: the React navigation, the RLS policies, and t
 4. Reject (reason required), status `REJECTED`, reservation released, rejection
    email queued if enabled.
 5. No decision before the reservation expires, the expiry job rejects the purchase
-   with an audit event; a late approval fails safely.
+   with an audit event and queues the rejection email (if enabled); a late approval
+   fails safely. Staff can also reject an expired purchase by hand.
 6. A Super Admin can renew an expired reservation before approving it.
 
 Capacity rule: `available + reserved + sold = 125` at all times. The server checks
@@ -210,8 +213,11 @@ pricing, role matrix, ticket range and allocation policy, inventory reconciliati
 approval/rejection email content (all numbers, no secrets), CSV export (no proof
 paths or internal ids).
 
-Database tests: `supabase test db` runs `supabase/tests/inventory_rules.sql`
-(needs a local Supabase instance).
+Database tests: `supabase/tests/workflow_smoke.sql` exercises the real database
+functions (zero-price guard, idempotent resubmit, approval with ticket numbers,
+double approval, reservation expiry, no duplicate numbers) inside a transaction
+that rolls back. Run it against a test project, never production:
+`psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workflow_smoke.sql`.
 
 Browser tests: `E2E_BASE_URL=https://your-test-site npm run e2e`. They are skipped
 without that variable, so a normal test run never sends real email.
