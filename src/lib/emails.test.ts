@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildApprovalEmail, buildRejectionEmail } from '../../supabase/functions/_shared/emails';
+import { buildApprovalEmail, buildReceivedEmail, buildRejectionEmail, statusLink } from '../../supabase/functions/_shared/emails';
 
 const data = {
   buyerName: 'Juan Dela Cruz',
@@ -16,7 +16,7 @@ describe('approval email', () => {
     const email = buildApprovalEmail(data);
     expect(email.text).toContain('751, 752, 753');
     expect(email.html).toContain('751, 752, 753');
-    expect(email.subject).toBe('Your Raffle Ticket Purchase Is Confirmed');
+    expect(email.subject).toBe('Raffle tickets approved: YR-ABC123');
   });
 
   it('includes the buyer, reference, section, quantity and amount', () => {
@@ -67,6 +67,44 @@ describe('rejection email', () => {
       contactEmail: 'raffle@example.com',
     });
     expect(email.text.toLowerCase()).not.toContain('refund has been processed');
-    expect(email.text).toContain('No ticket numbers were assigned');
+    expect(email.text).toContain('No raffle ticket numbers were given');
+  });
+});
+
+describe('order received email', () => {
+  const base = {
+    buyerName: 'Juan',
+    reference: 'YR-ABC1234567',
+    quantity: 2,
+    totalAmount: 40,
+    raffleTitle: 'MPC Year-End Convocation 2026',
+    statusUrl: statusLink('https://example.com/', 'YR-ABC1234567'),
+    contactEmail: 'raffle@example.com',
+  };
+
+  it('says it is not approved yet and links to the status page with the reference', () => {
+    const email = buildReceivedEmail({ ...base, amountPaid: 40 });
+    expect(email.subject).toBe('Raffle ticket order received: YR-ABC1234567');
+    expect(email.text).toContain('not approved yet');
+    expect(email.text).toContain('https://example.com/status?ref=YR-ABC1234567');
+    expect(email.text).not.toContain('Balance');
+  });
+
+  it('shows the balance and the deadline when the buyer paid too little', () => {
+    const email = buildReceivedEmail({ ...base, amountPaid: 20, topUpDueAt: 'December 10, 2026, 5:00 PM' });
+    expect(email.text).toContain('Balance: PHP 20.00');
+    expect(email.text).toContain('before December 10, 2026, 5:00 PM');
+    expect(email.text).toContain('invalid');
+  });
+
+  it('tells the buyer to get change when they paid too much', () => {
+    const email = buildReceivedEmail({ ...base, amountPaid: 50 });
+    expect(email.text).toContain('change');
+    expect(email.text).toContain('PHP 10.00');
+  });
+
+  it('escapes buyer input in the HTML part', () => {
+    const email = buildReceivedEmail({ ...base, amountPaid: 40, buyerName: '<script>x</script>' });
+    expect(email.html).not.toContain('<script>');
   });
 });

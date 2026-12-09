@@ -140,7 +140,7 @@ export function StaffPage() {
             {!loading && staff.length === 0 ? <EmptyState title="No staff accounts" /> : null}
             {staff.length > 0 ? (
               <div className="table-responsive">
-                <table className="table table-sm align-middle mb-0">
+                <table className="table table-stack table-sm align-middle mb-0">
                   <thead>
                     <tr className="small text-secondary">
                       <th scope="col">Name</th>
@@ -153,18 +153,18 @@ export function StaffPage() {
                   <tbody>
                     {staff.map((member) => (
                       <tr key={member.id}>
-                        <td className="small">
+                        <td data-label="Name" className="small">
                           <div className="fw-semibold">{member.full_name || '-'}</div>
                           <div className="text-secondary">{member.email}</div>
                         </td>
-                        <td className="small">{ROLE_LABELS[member.role]}</td>
-                        <td className="small">
+                        <td data-label="Role" className="small">{ROLE_LABELS[member.role]}</td>
+                        <td data-label="Status" className="small">
                           <span className={`badge ${member.is_active ? 'text-bg-success' : 'text-bg-secondary'}`}>
                             {member.is_active ? 'Active' : 'Inactive'}
                           </span>
                         </td>
-                        <td className="small">{formatDateTime(member.created_at)}</td>
-                        <td className="text-end">
+                        <td data-label="Added" className="small">{formatDateTime(member.created_at)}</td>
+                        <td data-label="" className="text-end">
                           <button
                             className="btn btn-outline-secondary btn-sm"
                             onClick={() => setPendingToggle(member)}

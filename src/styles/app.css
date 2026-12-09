@@ -1145,3 +1145,92 @@ details.hero-panel[open] summary {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
+
+/* ---------------------------------------------------------------------------
+   Phones: admin layout and tables shown as cards
+   --------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  /* The nav keeps its own height; the page fills the rest (no empty band). */
+  .admin-shell {
+    /* minmax(0, 1fr): the long nav row scrolls instead of stretching the page. */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+  }
+  .admin-nav,
+  .admin-main {
+    min-width: 0;
+  }
+  .admin-main {
+    padding: 1rem 0.85rem 2.5rem;
+  }
+  .page-head {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .table-stack thead {
+    display: none;
+  }
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+  }
+  .table-stack tr {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    padding: 0.6rem 0.85rem;
+    margin-bottom: 0.6rem;
+    background: #fff;
+  }
+  .table-stack td {
+    border: 0 !important;
+    padding: 0.2rem 0 !important;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: baseline;
+    text-align: right !important;
+    word-break: break-word;
+  }
+  .table-stack td::before {
+    content: attr(data-label);
+    color: #6b7280;
+    font-weight: 400;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .table-stack td[data-label='']::before {
+    content: none;
+  }
+  .table-stack td[data-label=''] {
+    justify-content: flex-end;
+    padding-top: 0.45rem !important;
+  }
+  .table-stack td > * {
+    min-width: 0;
+  }
+  .table-responsive:has(.table-stack) {
+    overflow: visible;
+  }
+}
+.audit-details {
+  font-size: 0.8rem;
+  word-break: break-word;
+}
+
+/* Purchase reference on the success page: the buyer needs to save it. */
+.reference-box {
+  border: 1px dashed var(--bs-border-color, #d0d5dd);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: rgba(127, 127, 127, 0.06);
+}
+.reference-box .mono {
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}

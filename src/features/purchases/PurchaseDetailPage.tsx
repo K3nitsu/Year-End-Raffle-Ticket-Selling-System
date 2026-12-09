@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { methodLabel } from '../../lib/paymentMethods';
 import type { Purchase, PurchaseTopUp } from '../../types';
+import { sendQueuedEmailsNow } from '../../lib/sendEmails';
 
 export function PurchaseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -133,7 +134,8 @@ export function PurchaseDetailPage() {
       return;
     }
     const numbers = ((data as { ticket_numbers?: number[] }).ticket_numbers ?? []).join(', ');
-    setNotice(`Approved. Assigned ticket number(s): ${numbers}. The confirmation email is queued.`);
+    setNotice(`Approved. Ticket numbers: ${numbers}. The buyer's email is being sent.`);
+    sendQueuedEmailsNow();
     void load();
   };
 
@@ -161,6 +163,7 @@ export function PurchaseDetailPage() {
       setNotice('Rejected. The reservation is released and no ticket numbers were assigned.');
     }
     setMarkFake(false);
+    sendQueuedEmailsNow();
     void load();
   };
 
@@ -256,7 +259,7 @@ export function PurchaseDetailPage() {
       ) : null}
       {duplicateReference ? (
         <InlineAlert tone="warning">
-          This payment reference also appears on another purchase. Check for a reused receipt before approving.
+          This Ref No. is also on another purchase. It may be a reused receipt.
         </InlineAlert>
       ) : null}
 
@@ -408,7 +411,7 @@ export function PurchaseDetailPage() {
               </div>
             </div>
             <p className="small text-secondary">
-              Compare the screenshot with the organizer account in that app and this amount before you decide.
+              Check this payment in the GCash app before you decide.
             </p>
 
             {!canReview ? (
@@ -419,18 +422,17 @@ export function PurchaseDetailPage() {
               <>
                 {expired ? (
                   <InlineAlert tone="warning">
-                    This reservation has expired, so approval is blocked.{' '}
-                    {canRenew ? 'Renew it first, or reject it.' : 'A Super Admin can renew it, or you can reject it.'}
+                    This reservation expired.{' '}
+                    {canRenew ? 'Renew it or reject it.' : 'Ask a Super Admin to renew it, or reject it.'}
                   </InlineAlert>
                 ) : null}
                 {balanceDue > 0 ? (
                   <InlineAlert tone="warning">
-                    The buyer still owes {formatPeso(balanceDue)}. Approval opens once the receipt for the rest is
-                    uploaded.
+                    The buyer still owes {formatPeso(balanceDue)}. You can approve once they upload the rest.
                   </InlineAlert>
                 ) : changeDue > 0 ? (
                   <InlineAlert tone="info">
-                    The buyer paid {formatPeso(changeDue)} too much. Give the change when they come to the SSC staff.
+                    The buyer paid {formatPeso(changeDue)} extra. Give their change in person.
                   </InlineAlert>
                 ) : null}
                 <div className="d-grid gap-2">
@@ -442,7 +444,7 @@ export function PurchaseDetailPage() {
                     ) : null
                   ) : (
                     <button className="btn btn-success" onClick={() => setShowApprove(true)} disabled={busy || balanceDue > 0}>
-                      {'\u2713'} Approve and assign {purchase.quantity} ticket{purchase.quantity === 1 ? '' : 's'}
+                      {'\u2713'} Approve and assign {purchase.quantity} raffle ticket{purchase.quantity === 1 ? '' : 's'}
                     </button>
                   )}
                   <button className="btn btn-outline-danger" onClick={() => setShowReject(true)} disabled={busy}>
@@ -458,7 +460,7 @@ export function PurchaseDetailPage() {
       {showApprove ? (
         <ConfirmDialog
           title="Approve this purchase?"
-          confirmLabel="Approve and assign tickets"
+          confirmLabel="Approve and assign raffle tickets"
           busy={busy}
           onCancel={() => setShowApprove(false)}
           onConfirm={() => void approve()}

@@ -103,7 +103,7 @@ export interface InventoryRow {
 export interface EmailOutboxRow {
   id: string;
   purchase_id: string;
-  notification_type: 'APPROVAL' | 'REJECTION';
+  notification_type: 'RECEIVED' | 'APPROVAL' | 'REJECTION';
   recipient_email: string;
   status: 'PENDING' | 'SENT' | 'FAILED';
   attempt_count: number;
@@ -140,6 +140,7 @@ export interface PurchaseStatusView {
   balance_due?: number | null;
   change_due?: number | null;
   top_up_due_at?: string | null;
+  payment_method?: string | null;
 }
 
 export interface PurchaseTopUp {

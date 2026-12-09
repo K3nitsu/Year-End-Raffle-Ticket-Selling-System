@@ -160,7 +160,10 @@ begin
   end;
 
   -- Two top-ups: 50 then 70 (20 change).
-  v_r := public.submit_top_up(v_c ->> 'status_token', '1029384756011', '2026-12/smoke-c2.png', 50, 'GCASH');
+  -- First top-up through reference + email (no status link).
+  v_r := public.submit_top_up_by_reference(v_c ->> 'purchase_reference', 'wrong@example.com', '1029384756011', '2026-12/smoke-c2.png', 50, 'GCASH');
+  if v_r ->> 'error' is null then raise exception 'FAIL: top-up by reference accepted a wrong email'; end if;
+  v_r := public.submit_top_up_by_reference(v_c ->> 'purchase_reference', 'c@example.com', '1029384756011', '2026-12/smoke-c2.png', 50, 'GCASH');
   if (v_r ->> 'balance_due')::numeric <> 50 then raise exception 'FAIL: balance after first top-up: %', v_r; end if;
   v_r := public.submit_top_up(v_c ->> 'status_token', '1029384756012', '2026-12/smoke-c3.png', 70, 'GCASH');
   if (v_r ->> 'balance_due')::numeric <> 0 or (v_r ->> 'change_due')::numeric <> 20 then
@@ -185,7 +188,27 @@ begin
   v_status := public.get_purchase_status(v_d ->> 'status_token');
   if (v_status ->> 'change_due')::numeric <> 50 then raise exception 'FAIL: status page change: %', v_status; end if;
 
-  -- Short payment left unpaid past the deadline: invalid and email banned.
+  -- Every new purchase queues a "purchase received" email.
+  if not exists (
+    select 1 from public.email_outbox
+    where purchase_id = (v_d ->> 'purchase_id')::uuid and notification_type::text = 'RECEIVED'
+  ) then
+    raise exception 'FAIL: no purchase-received email queued';
+  end if;
+
+  -- Status by reference + email (the email must match too).
+  v_status := public.get_purchase_status_by_reference(lower(v_d ->> 'purchase_reference'), ' D@Example.com ');
+  if v_status ->> 'purchase_reference' <> v_d ->> 'purchase_reference' then
+    raise exception 'FAIL: reference + email lookup did not find the purchase: %', v_status;
+  end if;
+  if public.get_purchase_status_by_reference(v_d ->> 'purchase_reference', 'someone@example.com') is not null then
+    raise exception 'FAIL: lookup worked with the wrong email';
+  end if;
+  if public.get_purchase_status_by_reference(substr(v_d ->> 'purchase_reference', 4), 'd@example.com') is null then
+    raise exception 'FAIL: lookup without the YR- prefix failed';
+  end if;
+
+
   v_e := public.create_purchase('e@example.com', 'Smoke E', 2, '1029384756030', '2026-12/smoke-e.png', 'smoke-key-e', 50, 'GCASH');
   update public.purchases set top_up_due_at = now() - interval '1 minute' where id = (v_e ->> 'purchase_id')::uuid;
   begin

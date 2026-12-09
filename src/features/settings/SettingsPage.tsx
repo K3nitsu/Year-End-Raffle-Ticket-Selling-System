@@ -285,7 +285,7 @@ export function SettingsPage() {
             <div className="row g-3">
               <div className="col-sm-6">
                 <label className="form-label small fw-semibold" htmlFor="price">
-                  Price per ticket (PHP)
+                  Price per raffle ticket (PHP)
                 </label>
                 <input id="price" type="number" min={0} step="0.01" className="form-control" value={form.ticket_price} onChange={(e) => patch({ ticket_price: e.target.value })} />
               </div>
@@ -333,7 +333,7 @@ export function SettingsPage() {
           <div className="card-clean p-4">
             <h2 className="section-title mb-2">Sales control</h2>
             <p className="small text-secondary">
-              Pausing or closing sales blocks new submissions on the server. Pending purchases can still be reviewed.
+              Paused or closed sales stop new orders. You can still review pending ones.
             </p>
             <div className="d-flex flex-wrap gap-2">
               <button className="btn btn-success btn-sm" disabled={busy || settings?.sales_status === 'OPEN'} onClick={() => setPendingSales('OPEN')}>
@@ -369,8 +369,8 @@ export function SettingsPage() {
           onConfirm={() => void changeSalesStatus()}
         >
           {pendingSales === 'OPEN'
-            ? 'The public purchase form starts accepting new requests.'
-            : 'New requests are blocked. Existing pending purchases keep their reservation until it expires.'}
+            ? 'Buyers can send orders again.'
+            : 'New orders stop. Pending orders stay until they expire.'}
         </ConfirmDialog>
       ) : null}
     </>

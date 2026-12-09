@@ -275,7 +275,7 @@ export function PurchasesPage() {
                   <th scope="col" className="text-end">
                     Amount
                   </th>
-                  <th scope="col">Tickets</th>
+                  <th scope="col">Raffle tickets</th>
                   <th scope="col">Submitted</th>
                   <th scope="col">Status</th>
                 </tr>

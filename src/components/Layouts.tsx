@@ -35,7 +35,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-top bg-white py-3">
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
-          <span>{RAFFLE_NAME} raffle tickets</span>
+          <span>
+            {RAFFLE_NAME} raffle tickets {'\u00b7'} Made by MPC-ACEL
+          </span>
           <nav className="d-flex gap-3" aria-label="Legal">
             <Link to="/terms" className="link-secondary">
               Terms and conditions
@@ -53,7 +55,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 const NAV_ITEMS = [
   { to: '/staff', label: 'Overview', icon: '\u25A6', end: true, permission: null },
   { to: '/staff/purchases', label: 'Purchases', icon: '\u2630', end: false, permission: null },
-  { to: '/staff/inventory', label: 'Ticket inventory', icon: '#', end: false, permission: null },
+  { to: '/staff/inventory', label: 'Raffle tickets', icon: '#', end: false, permission: null },
   { to: '/staff/settings', label: 'Raffle settings', icon: '\u2699', end: false, permission: 'settings:edit' as const },
   { to: '/staff/team', label: 'Staff accounts', icon: '\u263A', end: false, permission: 'staff:manage' as const },
   { to: '/staff/emails', label: 'Email delivery', icon: '\u2709', end: false, permission: 'email:view' as const },
