@@ -5,6 +5,7 @@ export const TICKET_CAPACITY = TICKET_MAX - TICKET_MIN + 1; // 125
 /** Public name of the event and raffle, used wherever the site names itself. */
 export const RAFFLE_NAME = 'MPC Year-End Convocation 2026';
 export const RAFFLE_SHORT_NAME = 'MPC Raffle';
+export const BRAND_NAME = 'Marikina Polytechnic College';
 
 export const STAFF_ROLES = ['SUPER_ADMIN', 'APPROVAL_ADMIN', 'VIEW_ONLY_ADMIN'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];

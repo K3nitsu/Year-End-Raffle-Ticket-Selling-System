@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { can } from '../lib/permissions';
-import { RAFFLE_NAME, RAFFLE_SHORT_NAME, ROLE_LABELS } from '../lib/constants';
+import { BRAND_NAME, RAFFLE_NAME, ROLE_LABELS } from '../lib/constants';
 import { useAuth } from '../features/auth/AuthProvider';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { SetupNotice } from './UI';
@@ -17,8 +17,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <Link to="/" className="brand-mark">
             <img className="logo-img" src="/mpc-logo.png" alt="" width={36} height={36} />
             <span className="brand-text">
-              <span className="full">{RAFFLE_NAME}</span>
-              <span className="short">{RAFFLE_SHORT_NAME}</span>
+              <span className="full">{BRAND_NAME}</span>
+              <span className="short">{BRAND_NAME}</span>
             </span>
           </Link>
           <nav className="d-flex gap-1 small" aria-label="Main">
@@ -83,7 +83,7 @@ export function AdminLayout() {
               <img className="logo-img" src="/mpc-logo.png" alt="" width={32} height={32} />
             </span>
             <span>
-              {RAFFLE_SHORT_NAME}
+              {BRAND_NAME}
               <div className="small fw-normal text-white-50">{ROLE_LABELS[profile.role]}</div>
             </span>
           </div>
