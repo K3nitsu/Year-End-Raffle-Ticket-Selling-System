@@ -27,9 +27,6 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <NavLink to="/status" className="nav-link-soft">
               Check status
             </NavLink>
-            <NavLink to="/staff/login" className="nav-link-soft">
-              Staff
-            </NavLink>
           </nav>
         </div>
       </header>
