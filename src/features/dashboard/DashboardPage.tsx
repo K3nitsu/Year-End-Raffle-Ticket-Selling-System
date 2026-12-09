@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { safeErrorMessage, supabase } from '../../lib/supabase';
+import { formatPeso } from '../../lib/pricing';
+import { EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
+import { useAuth } from '../auth/AuthProvider';
+import { can } from '../../lib/permissions';
+import type { DashboardStats } from '../../types';
+
+export function DashboardPage() {
+  const { profile } = useAuth();
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error: rpcError } = await supabase.rpc('get_dashboard_stats');
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError));
+    } else {
+      setStats(data as DashboardStats);
+      setError(null);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+          <h1 className="h3 fw-bold mb-1">Overview</h1>
+          <p className="small text-secondary mb-0">Live counts from the raffle database.</p>
+        </div>
+        <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => void load()}>
+          Refresh
+        </button>
+      </header>
+
+      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
+      {loading ? <Loading label="Loading statistics\u2026" /> : null}
+
+      {stats ? (
+        <>
+          <div className="row g-3 mb-4">
+            <div className="col-6 col-lg-3">
+              <StatCard label="Tickets sold" value={`${stats.sold} / ${stats.capacity}`} hint="Approved only" />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Reserved" value={stats.reserved} hint="Pending purchases with an active hold" />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Available" value={stats.available} hint="Can still be requested" />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Pending review" value={stats.pending} hint="Needs a staff decision" />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Approved purchases" value={stats.approved} />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Rejected purchases" value={stats.rejected} />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Total approved sales" value={formatPeso(stats.approved_sales)} />
+            </div>
+            <div className="col-6 col-lg-3">
+              <StatCard label="Submissions" value={stats.total_submissions} />
+            </div>
+          </div>
+
+          <div className="row g-3">
+            <div className="col-lg-7">
+              <div className="card-clean p-4 h-100">
+                <h2 className="section-title mb-2">What needs attention</h2>
+                {stats.pending === 0 ? (
+                  <EmptyState title="No pending purchases" hint="New submissions will appear here." />
+                ) : (
+                  <p className="small text-secondary mb-3">
+                    {stats.pending} purchase{stats.pending === 1 ? '' : 's'} waiting for manual GCash verification.
+                    Reservations expire automatically, so review them early.
+                  </p>
+                )}
+                {can(profile?.role, 'purchase:review') ? (
+                  <Link to="/staff/purchases?status=PENDING" className="btn btn-primary btn-sm">
+                    Open pending queue
+                  </Link>
+                ) : (
+                  <Link to="/staff/purchases" className="btn btn-outline-secondary btn-sm">
+                    View records
+                  </Link>
+                )}
+              </div>
+            </div>
+            <div className="col-lg-5">
+              <div className="card-clean p-4 h-100">
+                <h2 className="section-title mb-2">Ticket inventory</h2>
+                <p className="small text-secondary mb-3">
+                  Capacity is fixed at 125 tickets, numbers 751 to 875. Available + reserved + sold always equals 125.
+                </p>
+                <Link to="/staff/inventory" className="btn btn-outline-secondary btn-sm">
+                  Open ticket inventory
+                </Link>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
