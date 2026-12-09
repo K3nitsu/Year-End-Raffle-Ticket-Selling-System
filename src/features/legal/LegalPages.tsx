@@ -173,7 +173,13 @@ export function TermsPage() {
       <h2 className="h5 fw-bold mt-4">6. Fair use</h2>
       <p>
         Do not submit fake or edited receipts, use someone else's details without permission, or try to break or
-        overload the website. We may cancel tickets linked to fraud.
+        overload the website.
+      </p>
+      <p>
+        <strong>If we find a fake, edited or reused payment, you can no longer join the raffle.</strong> The purchase
+        is rejected, the email you used is banned from buying more tickets, and your other pending purchases are
+        rejected too. We may also cancel tickets linked to the fraud. Fake payments are not refunded because no money
+        was received. If you think this is a mistake, contact the organizers.
       </p>
 
       <h2 className="h5 fw-bold mt-4">7. Changes</h2>

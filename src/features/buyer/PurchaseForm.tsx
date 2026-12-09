@@ -359,6 +359,9 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       <p className="small text-secondary mt-3 mb-0 text-center">
         Your purchase starts as pending. Ticket numbers are given only after a staff member checks your GCash payment.
       </p>
+      <p className="small text-danger mt-2 mb-0 text-center">
+        Fake or edited receipts are rejected and the email used is banned from the raffle.
+      </p>
     </form>
   );
 }

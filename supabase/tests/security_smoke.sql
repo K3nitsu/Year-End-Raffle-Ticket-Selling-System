@@ -92,6 +92,33 @@ begin
     raise exception 'FAIL: a signed-out caller can open screenshots';
   end if;
 
+  -- 7. A fake payment bans the email and rejects its other pending purchases.
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-18.png', 'sec-f1');
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-19.png', 'sec-f2');
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000bb', true);
+  perform pg_temp.expect_error(
+    format($q$select public.reject_purchase_as_fake(%L, 'Edited receipt')$q$,
+      (select id from public.purchases where idempotency_key = 'sec-f1')),
+    'You do not have permission%');
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', true);
+  perform public.reject_purchase_as_fake((select id from public.purchases where idempotency_key = 'sec-f1'), 'Edited receipt');
+  if exists (select 1 from public.purchases where buyer_email_normalized = 'fake@example.com' and status <> 'REJECTED') then
+    raise exception 'FAIL: other pending purchase from a banned email was not rejected';
+  end if;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform pg_temp.expect_error(
+    $q$select public.create_purchase('FAKE@example.com', 'Sec Fake', 1, null, '2026-12/sec-20.png', 'sec-f3')$q$,
+    'This email can no longer join the raffle%');
+  perform pg_temp.expect_error(
+    $q$select public.create_purchase('fake@example.com', 'Sec Fake', 'Old', 1, null, '2026-12/sec-20.png', 'sec-f4')$q$,
+    'This email can no longer join the raffle%');
+  perform pg_temp.expect_error($q$select public.unban_buyer('fake@example.com')$q$, '%');
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', true);
+  if not public.unban_buyer('fake@example.com') then raise exception 'FAIL: unban did nothing'; end if;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-20.png', 'sec-f5');
+
   raise notice 'security_smoke: all checks passed';
 end;
 $$;
@@ -116,6 +143,11 @@ begin
   perform pg_temp.expect_error($q$select public.approve_purchase(gen_random_uuid())$q$, 'permission denied%');
   perform pg_temp.expect_error($q$select public.fn_client_ip_hash()$q$, 'permission denied%');
   perform pg_temp.expect_error($q$select public.fn_audit(null, null, 'X', null, null, '{}')$q$, 'permission denied%');
+  perform pg_temp.expect_error($q$select public.unban_buyer('x@example.com')$q$, 'permission denied%');
+  begin
+    if exists (select 1 from public.banned_buyers) then raise exception 'FAIL: anonymous caller can read bans'; end if;
+  exception when insufficient_privilege then null;
+  end;
   perform pg_temp.expect_error(
     $q$insert into storage.objects (bucket_id, name) values ('payment-proofs', '../../evil.html')$q$,
     '%row-level security%');
