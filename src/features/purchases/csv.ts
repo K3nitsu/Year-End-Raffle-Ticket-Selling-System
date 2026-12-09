@@ -32,7 +32,7 @@ export const PURCHASE_EXPORT_COLUMNS: CsvColumn<PurchaseWithTickets>[] = [
   { key: 'buyer_email', label: 'Email', value: (row) => row.buyer_email },
   { key: 'quantity', label: 'Quantity', value: (row) => row.quantity },
   { key: 'total_amount', label: 'Amount', value: (row) => row.total_amount },
-  { key: 'gcash_reference', label: 'GCash reference', value: (row) => row.gcash_reference },
+  { key: 'gcash_reference', label: 'GCash ref (last 4)', value: (row) => row.gcash_reference },
   { key: 'status', label: 'Status', value: (row) => row.status },
   {
     key: 'ticket_numbers',

@@ -5,7 +5,7 @@ const valid = {
   email: 'juan@example.com',
   fullName: 'Juan Dela Cruz',
   quantity: 2,
-  gcashReference: '1234567890',
+  gcashReference: '4756',
   paymentConfirmed: true,
   termsAccepted: true,
 };
@@ -58,9 +58,12 @@ describe('purchase form validation', () => {
     expect(createPurchaseSchema(125).safeParse({ ...valid, paymentConfirmed: false }).success).toBe(false);
   });
 
-  it('accepts an empty optional GCash reference but rejects unsafe characters', () => {
-    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '' }).success).toBe(true);
-    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '<script>' }).success).toBe(false);
+  it('requires exactly the last 4 digits of the GCash reference', () => {
+    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '' }).success).toBe(false);
+    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '123' }).success).toBe(false);
+    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '12345' }).success).toBe(false);
+    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '12a4' }).success).toBe(false);
+    expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: ' 0475 ' }).success).toBe(true);
   });
 
   it('normalizes the payload without a program or section', () => {
@@ -68,7 +71,7 @@ describe('purchase form validation', () => {
       email: '  JUAN@Example.com ',
       fullName: ' Juan Dela Cruz ',
       quantity: 2,
-      gcashReference: ' abc-123 ',
+      gcashReference: ' 0475 ',
       paymentConfirmed: true,
       termsAccepted: true,
     });
@@ -76,12 +79,13 @@ describe('purchase form validation', () => {
     expect(payload).not.toHaveProperty('section');
     expect(payload.email).toBe('juan@example.com');
     expect(payload.fullName).toBe('Juan Dela Cruz');
-    expect(payload.gcashReference).toBe('ABC-123');
+    expect(payload.gcashReference).toBe('0475');
   });
 
   it('uses a strict email pattern and GCash reference pattern', () => {
     expect(EMAIL_PATTERN.test('a b@example.com')).toBe(false);
-    expect(GCASH_REFERENCE_PATTERN.test('1234567890')).toBe(true);
+    expect(GCASH_REFERENCE_PATTERN.test('4756')).toBe(true);
+    expect(GCASH_REFERENCE_PATTERN.test('1234567890')).toBe(false);
     expect(GCASH_REFERENCE_PATTERN.test('12')).toBe(false);
   });
 });

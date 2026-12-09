@@ -38,44 +38,52 @@ begin
   perform public.update_raffle_settings('{"ticket_price": 20, "gcash_number": "09170000000", "sales_status": "OPEN", "allow_viewer_proof_access": false}');
   perform set_config('request.jwt.claim.sub', '', true);
 
+  -- 0. The last 4 digits of the GCash reference are required.
+  perform pg_temp.expect_error(
+    $q$select public.create_purchase('x@example.com', 'Sec X', 1, null, '2026-12/sec-1.png', 'sec-r1')$q$,
+    'Enter the last 4 digits%');
+  perform pg_temp.expect_error(
+    $q$select public.create_purchase('x@example.com', 'Sec X', 1, '1029384756', '2026-12/sec-1.png', 'sec-r2')$q$,
+    'Enter the last 4 digits%');
+
   -- 1. A screenshot that was never uploaded is refused.
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('x@example.com', 'Sec X', 1, null, '2026-12/never-uploaded.png', 'sec-k0')$q$,
+    $q$select public.create_purchase('x@example.com', 'Sec X', 1, '4756', '2026-12/never-uploaded.png', 'sec-k0')$q$,
     'Upload a valid payment screenshot.');
 
   -- 2. One screenshot backs only one purchase.
-  perform public.create_purchase('x@example.com', 'Sec X', 1, null, '2026-12/sec-1.png', 'sec-k1');
+  perform public.create_purchase('x@example.com', 'Sec X', 1, '4756', '2026-12/sec-1.png', 'sec-k1');
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('y@example.com', 'Sec Y', 1, null, '2026-12/sec-1.png', 'sec-k2')$q$,
+    $q$select public.create_purchase('y@example.com', 'Sec Y', 1, '4756', '2026-12/sec-1.png', 'sec-k2')$q$,
     'This screenshot was already used%');
 
   -- 3. At most 3 pending purchases per email.
-  perform public.create_purchase('x@example.com', 'Sec X', 1, null, '2026-12/sec-2.png', 'sec-k3');
-  perform public.create_purchase('X@Example.com', 'Sec X', 1, null, '2026-12/sec-3.png', 'sec-k4');
+  perform public.create_purchase('x@example.com', 'Sec X', 1, '4756', '2026-12/sec-2.png', 'sec-k3');
+  perform public.create_purchase('X@Example.com', 'Sec X', 1, '4756', '2026-12/sec-3.png', 'sec-k4');
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('x@example.com', 'Sec X', 1, null, '2026-12/sec-4.png', 'sec-k5')$q$,
+    $q$select public.create_purchase('x@example.com', 'Sec X', 1, '4756', '2026-12/sec-4.png', 'sec-k5')$q$,
     'This email already has 3 purchases%');
 
   -- 4. At most 10 submissions per network in 10 minutes. Only a hash is stored.
   perform set_config('request.headers', '{"cf-connecting-ip": "203.0.113.7"}', true);
   for i in 5..14 loop
-    perform public.create_purchase('ip' || i || '@example.com', 'Sec IP', 1, null,
+    perform public.create_purchase('ip' || i || '@example.com', 'Sec IP', 1, '4756',
       '2026-12/sec-' || i || '.png', 'sec-ip-' || i);
   end loop;
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('ip15@example.com', 'Sec IP', 1, null, '2026-12/sec-15.png', 'sec-ip-15')$q$,
+    $q$select public.create_purchase('ip15@example.com', 'Sec IP', 1, '4756', '2026-12/sec-15.png', 'sec-ip-15')$q$,
     'Too many purchases from this network%');
   if exists (select 1 from public.purchases where client_ip_hash like '%203.0.113.7%') then
     raise exception 'FAIL: raw IP address stored';
   end if;
   -- A different network is not affected.
   perform set_config('request.headers', '{"cf-connecting-ip": "198.51.100.9"}', true);
-  perform public.create_purchase('ip16@example.com', 'Sec IP', 1, null, '2026-12/sec-16.png', 'sec-ip-16');
+  perform public.create_purchase('ip16@example.com', 'Sec IP', 1, '4756', '2026-12/sec-16.png', 'sec-ip-16');
   perform set_config('request.headers', '', true);
 
   -- 5. Names with markup are refused.
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('z@example.com', '<script>x</script>', 1, null, '2026-12/sec-17.png', 'sec-k6')$q$,
+    $q$select public.create_purchase('z@example.com', '<script>x</script>', 1, '4756', '2026-12/sec-17.png', 'sec-k6')$q$,
     'Enter the buyer full name.');
 
   -- 6. Proof access follows the role and the viewer setting.
@@ -94,8 +102,8 @@ begin
 
   -- 7. A fake payment bans the email and rejects its other pending purchases.
   perform set_config('request.jwt.claim.sub', '', true);
-  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-18.png', 'sec-f1');
-  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-19.png', 'sec-f2');
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, '4756', '2026-12/sec-18.png', 'sec-f1');
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, '4756', '2026-12/sec-19.png', 'sec-f2');
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000bb', true);
   perform pg_temp.expect_error(
     format($q$select public.reject_purchase_as_fake(%L, 'Edited receipt')$q$,
@@ -108,16 +116,16 @@ begin
   end if;
   perform set_config('request.jwt.claim.sub', '', true);
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('FAKE@example.com', 'Sec Fake', 1, null, '2026-12/sec-20.png', 'sec-f3')$q$,
+    $q$select public.create_purchase('FAKE@example.com', 'Sec Fake', 1, '4756', '2026-12/sec-20.png', 'sec-f3')$q$,
     'This email can no longer join the raffle%');
   perform pg_temp.expect_error(
-    $q$select public.create_purchase('fake@example.com', 'Sec Fake', 'Old', 1, null, '2026-12/sec-20.png', 'sec-f4')$q$,
+    $q$select public.create_purchase('fake@example.com', 'Sec Fake', 'Old', 1, '4756', '2026-12/sec-20.png', 'sec-f4')$q$,
     'This email can no longer join the raffle%');
   perform pg_temp.expect_error($q$select public.unban_buyer('fake@example.com')$q$, '%');
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000aa', true);
   if not public.unban_buyer('fake@example.com') then raise exception 'FAIL: unban did nothing'; end if;
   perform set_config('request.jwt.claim.sub', '', true);
-  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, null, '2026-12/sec-20.png', 'sec-f5');
+  perform public.create_purchase('fake@example.com', 'Sec Fake', 1, '4756', '2026-12/sec-20.png', 'sec-f5');
 
   raise notice 'security_smoke: all checks passed';
 end;

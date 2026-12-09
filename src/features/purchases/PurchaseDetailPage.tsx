@@ -225,7 +225,7 @@ export function PurchaseDetailPage() {
       ) : null}
       {duplicateReference ? (
         <InlineAlert tone="warning">
-          This GCash reference number also appears on another purchase. Check for a duplicate payment.
+          Another purchase has the same last 4 digits of the GCash reference. Check the GCash history to make sure it is not the same payment used twice.
         </InlineAlert>
       ) : null}
 
@@ -242,7 +242,7 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
               <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
               <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
-              <dt className="col-5 text-secondary fw-normal">GCash reference</dt>
+              <dt className="col-5 text-secondary fw-normal">GCash ref. (last 4)</dt>
               <dd className="col-7 fw-semibold">{purchase.gcash_reference ?? 'Not supplied'}</dd>
               <dt className="col-5 text-secondary fw-normal">Payment status</dt>
               <dd className="col-7 fw-semibold">
@@ -296,7 +296,7 @@ export function PurchaseDetailPage() {
                 {purchase.quantity} {'\u00d7'} {formatPeso(purchase.unit_price)}
                 {purchase.gcash_reference ? (
                   <>
-                    {' \u00b7 Ref '}
+                    {' \u00b7 Ref. ending '}
                     <span className="mono">{purchase.gcash_reference}</span>
                   </>
                 ) : null}

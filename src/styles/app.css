@@ -1072,3 +1072,9 @@ details.hero-panel[open] summary {
     border-radius: 0.75rem;
   }
 }
+
+.ref-last4 {
+  max-width: 10rem;
+  font-family: var(--bs-font-monospace);
+  letter-spacing: 0.3em;
+}

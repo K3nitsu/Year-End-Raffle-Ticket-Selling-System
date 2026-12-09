@@ -58,7 +58,7 @@ export function PrivacyPage() {
       <ul>
         <li>Your full name and email address.</li>
         <li>How many tickets you request and the ticket numbers you receive.</li>
-        <li>Your GCash reference number, if you enter it.</li>
+        <li>The last 4 digits of your GCash reference number.</li>
         <li>
           The screenshot of your GCash receipt. It may show your GCash name, part of your mobile number, the amount
           and the date.

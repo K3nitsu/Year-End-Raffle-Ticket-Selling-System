@@ -240,16 +240,22 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
 
       <div className="mb-3">
         <label className="form-label small fw-semibold" htmlFor="gcashReference">
-          GCash reference number <span className="text-secondary fw-normal">(optional)</span>
+          Last 4 digits of your GCash reference number
         </label>
         <input
           id="gcashReference"
           type="text"
-          placeholder="e.g. 1029384756"
-          className={`form-control ${errors.gcashReference ? 'is-invalid' : ''}`}
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          placeholder="0000"
+          className={`form-control ref-last4 ${errors.gcashReference ? 'is-invalid' : ''}`}
+          aria-describedby="gcashReferenceHelp"
           {...register('gcashReference')}
         />
-        <div className="form-text">Use the reference shown in your GCash receipt. It helps the reviewer.</div>
+        <div id="gcashReferenceHelp" className="form-text">
+          Find the Ref. No. on your GCash receipt and type its last 4 digits. Staff use it to match your payment.
+        </div>
         {errors.gcashReference ? <div className="invalid-feedback d-block">{errors.gcashReference.message}</div> : null}
       </div>
 
