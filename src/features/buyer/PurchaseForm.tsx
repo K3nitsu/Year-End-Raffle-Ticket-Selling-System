@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createPurchaseSchema, normalizePurchasePayload, type PurchaseFormValues } from '../../lib/validation';
 import { computeTotal, formatPeso } from '../../lib/pricing';
@@ -38,6 +39,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       quantity: 1,
       gcashReference: '',
       paymentConfirmed: false,
+      termsAccepted: false,
     },
   });
 
@@ -311,6 +313,29 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         </label>
         {errors.paymentConfirmed ? (
           <div className="invalid-feedback d-block">{errors.paymentConfirmed.message}</div>
+        ) : null}
+      </div>
+
+      <div className="form-check mb-4">
+        <input
+          className={`form-check-input ${errors.termsAccepted ? 'is-invalid' : ''}`}
+          type="checkbox"
+          id="termsAccepted"
+          {...register('termsAccepted')}
+        />
+        <label className="form-check-label small" htmlFor="termsAccepted">
+          I agree to the{' '}
+          <Link to="/terms" target="_blank" rel="noopener">
+            terms and conditions
+          </Link>{' '}
+          and the{' '}
+          <Link to="/privacy" target="_blank" rel="noopener">
+            privacy notice
+          </Link>
+          .
+        </label>
+        {errors.termsAccepted ? (
+          <div className="invalid-feedback d-block">{errors.termsAccepted.message}</div>
         ) : null}
       </div>
 

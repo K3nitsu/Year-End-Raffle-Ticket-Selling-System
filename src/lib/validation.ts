@@ -31,6 +31,9 @@ const basePurchaseSchema = z.object({
   paymentConfirmed: z.boolean().refine((value) => value === true, {
     message: 'Confirm that you have paid through GCash',
   }),
+  termsAccepted: z.boolean().refine((value) => value === true, {
+    message: 'Agree to the terms and privacy notice to continue',
+  }),
 });
 
 export type PurchaseFormValues = z.infer<typeof basePurchaseSchema>;

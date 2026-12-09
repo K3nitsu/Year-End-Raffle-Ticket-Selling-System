@@ -14,6 +14,7 @@ import { StaffPage } from './features/staff/StaffPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { AuditPage } from './features/audit/AuditPage';
 import { EmailOutboxPage } from './features/emails/EmailOutboxPage';
+import { PrivacyPage, TermsPage } from './features/legal/LegalPages';
 
 function StaffGate() {
   const { status, profile } = useAuth();
@@ -66,6 +67,22 @@ export default function App() {
         element={
           <PublicLayout>
             <PurchaseStatusPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/privacy"
+        element={
+          <PublicLayout>
+            <PrivacyPage />
+          </PublicLayout>
+        }
+      />
+      <Route
+        path="/terms"
+        element={
+          <PublicLayout>
+            <TermsPage />
           </PublicLayout>
         }
       />

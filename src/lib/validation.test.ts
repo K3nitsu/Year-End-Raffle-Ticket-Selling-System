@@ -7,11 +7,16 @@ const valid = {
   quantity: 2,
   gcashReference: '1234567890',
   paymentConfirmed: true,
+  termsAccepted: true,
 };
 
 describe('purchase form validation', () => {
   it('accepts a complete purchase', () => {
     expect(createPurchaseSchema(125).safeParse(valid).success).toBe(true);
+  });
+
+  it('requires agreeing to the terms', () => {
+    expect(createPurchaseSchema(125).safeParse({ ...valid, termsAccepted: false }).success).toBe(false);
   });
 
   it('rejects a missing email', () => {
@@ -65,6 +70,7 @@ describe('purchase form validation', () => {
       quantity: 2,
       gcashReference: ' abc-123 ',
       paymentConfirmed: true,
+      termsAccepted: true,
     });
     expect(payload).not.toHaveProperty('program');
     expect(payload).not.toHaveProperty('section');

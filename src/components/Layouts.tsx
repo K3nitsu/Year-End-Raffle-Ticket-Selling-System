@@ -39,7 +39,14 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <footer className="border-top bg-white py-3">
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
           <span>{RAFFLE_NAME} raffle tickets</span>
-          <span>GCash payments are checked by a staff member before approval.</span>
+          <nav className="d-flex gap-3" aria-label="Legal">
+            <Link to="/terms" className="link-secondary">
+              Terms and conditions
+            </Link>
+            <Link to="/privacy" className="link-secondary">
+              Privacy notice
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>
