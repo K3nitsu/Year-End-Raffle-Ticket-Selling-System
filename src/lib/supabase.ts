@@ -20,6 +20,16 @@ export function publicAssetUrl(path: string | null | undefined): string | null {
   return data.publicUrl;
 }
 
+/** True when the database has not been set up yet (missing tables or functions). */
+export function isDatabaseSetupError(error: unknown): boolean {
+  if (!error) return false;
+  const code = (error as { code?: string }).code ?? '';
+  const message =
+    typeof error === 'string' ? error : ((error as { message?: string }).message ?? '');
+  if (code === '42P01' || code === 'PGRST205' || code === 'PGRST202') return true;
+  return /could not find the table|in the schema cache|schema cache/i.test(message);
+}
+
 /** Turns a Supabase/Postgres error into a short, safe message for the UI. */
 export function safeErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
   if (!error) return fallback;

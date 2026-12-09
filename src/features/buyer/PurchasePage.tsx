@@ -8,7 +8,7 @@ import { EmptyState, InlineAlert, Loading } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
 
 export function PurchasePage() {
-  const { settings, availability, loading, error } = usePublicRaffle();
+  const { settings, availability, loading, error, needsSetup } = usePublicRaffle();
   const navigate = useNavigate();
 
   const handleSubmitted = (result: CreatePurchaseResult) => {
@@ -73,10 +73,24 @@ export function PurchasePage() {
       </section>
 
       <section className="container py-4 py-lg-5">
-        {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
+        {needsSetup ? (
+          <div className="card-clean p-4 mb-3" role="status">
+            <h2 className="section-title mb-2">Database is not set up yet</h2>
+            <p className="small text-secondary mb-2">
+              This website is connected to Supabase, but the raffle tables are missing. Open the Supabase
+              dashboard, go to <strong>SQL Editor</strong>, then paste and run the file{' '}
+              <code>supabase/apply_all.sql</code> from this repository.
+            </p>
+            <p className="small text-secondary mb-0">
+              After that, reload this page. Then set the GCash details, price, terms and draw date in{' '}
+              <strong>Raffle settings</strong> and open ticket sales.
+            </p>
+          </div>
+        ) : null}
+        {error && !needsSetup ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
         {loading ? (
           <Loading label="Loading raffle details..." />
-        ) : (
+        ) : needsSetup ? null : (
           <div className="row g-4">
             <div className="col-lg-5">
               <div className="card-clean p-4 mb-4">
