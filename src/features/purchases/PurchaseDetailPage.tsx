@@ -1,0 +1,320 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, useParams } from 'react-router-dom';
+import { rejectSchema, type RejectFormValues } from '../../lib/validation';
+import { can } from '../../lib/permissions';
+import { formatDateTime, relativeExpiry } from '../../lib/format';
+import { formatPeso } from '../../lib/pricing';
+import { safeErrorMessage, supabase } from '../../lib/supabase';
+import { ConfirmDialog, InlineAlert, Loading, StatusBadge } from '../../components/UI';
+import { useAuth } from '../auth/AuthProvider';
+import type { Purchase } from '../../types';
+
+export function PurchaseDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const { profile } = useAuth();
+  const [purchase, setPurchase] = useState<Purchase | null>(null);
+  const [tickets, setTickets] = useState<number[]>([]);
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
+  const [duplicateReference, setDuplicateReference] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [showApprove, setShowApprove] = useState(false);
+  const [showReject, setShowReject] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors: rejectErrors },
+  } = useForm<RejectFormValues>({ resolver: zodResolver(rejectSchema), defaultValues: { reason: '' } });
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    setLoading(true);
+    setError(null);
+    const { data, error: queryError } = await supabase.from('purchases').select('*').eq('id', id).maybeSingle();
+    if (queryError || !data) {
+      setError(safeErrorMessage(queryError, 'This purchase could not be loaded.'));
+      setLoading(false);
+      return;
+    }
+    const row = data as Purchase;
+    setPurchase(row);
+    setLoading(false);
+
+    const { data: ticketRows } = await supabase
+      .from('raffle_tickets')
+      .select('ticket_number')
+      .eq('purchase_id', row.id)
+      .order('ticket_number');
+    setTickets(((ticketRows as Array<{ ticket_number: number }> | null) ?? []).map((item) => item.ticket_number));
+
+    if (row.gcash_reference) {
+      const { count } = await supabase
+        .from('purchases')
+        .select('id', { count: 'exact', head: true })
+        .eq('gcash_reference', row.gcash_reference)
+        .neq('id', row.id);
+      setDuplicateReference((count ?? 0) > 0);
+    }
+
+    if (can(profile?.role, 'proof:view')) {
+      const { data: signed, error: functionError } = await supabase.functions.invoke('get-payment-proof-url', {
+        body: { purchaseId: row.id },
+      });
+      if (functionError || !signed?.url) {
+        setProofError('The payment proof could not be opened.');
+      } else {
+        setProofUrl(signed.url as string);
+      }
+    }
+  }, [id, profile?.role]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const approve = async () => {
+    if (!purchase) return;
+    setBusy(true);
+    setError(null);
+    const { data, error: rpcError } = await supabase.rpc('approve_purchase', { p_purchase_id: purchase.id });
+    setBusy(false);
+    setShowApprove(false);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError, 'Approval failed. No ticket numbers were changed.'));
+      return;
+    }
+    const numbers = ((data as { ticket_numbers?: number[] }).ticket_numbers ?? []).join(', ');
+    setNotice(`Approved. Assigned ticket number(s): ${numbers}. The confirmation email is queued.`);
+    void load();
+  };
+
+  const reject = async (values: RejectFormValues) => {
+    if (!purchase) return;
+    setBusy(true);
+    setError(null);
+    const { error: rpcError } = await supabase.rpc('reject_purchase', {
+      p_purchase_id: purchase.id,
+      p_reason: values.reason.trim(),
+    });
+    setBusy(false);
+    setShowReject(false);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError, 'The purchase could not be rejected.'));
+      return;
+    }
+    setNotice('Rejected. The reservation is released and no ticket numbers were assigned.');
+    void load();
+  };
+
+  const renew = async () => {
+    if (!purchase) return;
+    setBusy(true);
+    const { error: rpcError } = await supabase.rpc('renew_reservation', { p_purchase_id: purchase.id });
+    setBusy(false);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError, 'The reservation could not be renewed.'));
+      return;
+    }
+    setNotice('Reservation renewed.');
+    void load();
+  };
+
+  if (loading) return <Loading label="Loading purchase\u2026" />;
+  if (!purchase) {
+    return (
+      <>
+        <InlineAlert tone="danger">{error ?? 'Purchase not found.'}</InlineAlert>
+        <Link to="/staff/purchases" className="btn btn-outline-secondary btn-sm">
+          Back to purchases
+        </Link>
+      </>
+    );
+  }
+
+  const expired =
+    purchase.status === 'PENDING' &&
+    !!purchase.reservation_expires_at &&
+    new Date(purchase.reservation_expires_at) <= new Date();
+  const canReview = can(profile?.role, 'purchase:review');
+
+  return (
+    <>
+      <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+          <Link to="/staff/purchases" className="small text-decoration-none">
+            \u2190 Back to purchases
+          </Link>
+          <h1 className="h3 fw-bold mb-1 mt-1">{purchase.purchase_reference}</h1>
+          <StatusBadge status={purchase.status} />
+        </div>
+        <div className="small text-secondary text-end">
+          Submitted {formatDateTime(purchase.created_at)}
+          {purchase.status === 'PENDING' ? (
+            <>
+              <br />
+              Reservation: {relativeExpiry(purchase.reservation_expires_at)}
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
+      {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
+      {duplicateReference ? (
+        <InlineAlert tone="warning">
+          This GCash reference number also appears on another purchase. Check for a duplicate payment.
+        </InlineAlert>
+      ) : null}
+
+      <div className="row g-3">
+        <div className="col-lg-7">
+          <div className="card-clean p-4 mb-3">
+            <h2 className="section-title mb-3">Buyer and payment</h2>
+            <dl className="row small mb-0">
+              <dt className="col-5 text-secondary fw-normal">Full name</dt>
+              <dd className="col-7 fw-semibold">{purchase.buyer_full_name}</dd>
+              <dt className="col-5 text-secondary fw-normal">Email</dt>
+              <dd className="col-7 fw-semibold">{purchase.buyer_email}</dd>
+              <dt className="col-5 text-secondary fw-normal">Program</dt>
+              <dd className="col-7 fw-semibold">{purchase.program}</dd>
+              <dt className="col-5 text-secondary fw-normal">Section</dt>
+              <dd className="col-7 fw-semibold">{purchase.section}</dd>
+              <dt className="col-5 text-secondary fw-normal">Quantity</dt>
+              <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
+              <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
+              <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
+              <dt className="col-5 text-secondary fw-normal">GCash reference</dt>
+              <dd className="col-7 fw-semibold">{purchase.gcash_reference ?? 'Not supplied'}</dd>
+              <dt className="col-5 text-secondary fw-normal">Payment status</dt>
+              <dd className="col-7 fw-semibold">
+                {purchase.status === 'PENDING'
+                  ? 'For manual verification'
+                  : purchase.status === 'APPROVED'
+                    ? 'Checked and approved'
+                    : 'Not accepted'}
+              </dd>
+              <dt className="col-5 text-secondary fw-normal">Ticket numbers</dt>
+              <dd className="col-7 fw-semibold">{tickets.length > 0 ? tickets.join(', ') : 'None assigned'}</dd>
+              {purchase.reviewed_at ? (
+                <>
+                  <dt className="col-5 text-secondary fw-normal">Reviewed</dt>
+                  <dd className="col-7 fw-semibold">{formatDateTime(purchase.reviewed_at)}</dd>
+                </>
+              ) : null}
+              {purchase.rejection_reason ? (
+                <>
+                  <dt className="col-5 text-secondary fw-normal">Rejection reason</dt>
+                  <dd className="col-7 fw-semibold">{purchase.rejection_reason}</dd>
+                </>
+              ) : null}
+            </dl>
+          </div>
+
+          <div className="card-clean p-4">
+            <h2 className="section-title mb-2">Payment proof</h2>
+            {!can(profile?.role, 'proof:view') ? (
+              <p className="small text-secondary mb-0">Your role cannot open payment screenshots.</p>
+            ) : proofUrl ? (
+              <a href={proofUrl} target="_blank" rel="noreferrer">
+                <img src={proofUrl} alt="Uploaded GCash payment screenshot" className="img-fluid rounded border" />
+                <span className="d-block small mt-2">Open the full image in a new tab</span>
+              </a>
+            ) : (
+              <p className="small text-secondary mb-0">{proofError ?? 'Loading the screenshot\u2026'}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="col-lg-5">
+          <div className="card-clean p-4">
+            <h2 className="section-title mb-2">Review decision</h2>
+            <p className="small text-secondary">
+              Compare the screenshot with the organizer GCash account and the expected amount before you decide.
+            </p>
+
+            {!canReview ? (
+              <p className="small text-secondary mb-0">Your role can view records only.</p>
+            ) : purchase.status !== 'PENDING' ? (
+              <p className="small text-secondary mb-0">This purchase is final. It cannot be changed here.</p>
+            ) : expired ? (
+              <>
+                <InlineAlert tone="warning">
+                  This reservation has expired. Approval is blocked. A Super Admin can renew it first.
+                </InlineAlert>
+                {can(profile?.role, 'settings:edit') ? (
+                  <button className="btn btn-outline-secondary btn-sm" onClick={() => void renew()} disabled={busy}>
+                    Renew reservation
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <div className="d-flex flex-wrap gap-2">
+                <button className="btn btn-success btn-sm" onClick={() => setShowApprove(true)}>
+                  Approve purchase
+                </button>
+                <button className="btn btn-outline-danger btn-sm" onClick={() => setShowReject(true)}>
+                  Reject purchase
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {showApprove ? (
+        <ConfirmDialog
+          title="Approve this purchase?"
+          confirmLabel="Approve and assign tickets"
+          busy={busy}
+          onCancel={() => setShowApprove(false)}
+          onConfirm={() => void approve()}
+        >
+          <p className="mb-0">
+            This assigns {purchase.quantity} ticket number(s) and queues the confirmation email to{' '}
+            {purchase.buyer_email}. This cannot be undone from this page.
+          </p>
+        </ConfirmDialog>
+      ) : null}
+
+      {showReject ? (
+        <div className="modal-backdrop-custom" role="presentation">
+          <div className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+            <h2 id="reject-title" className="h5 fw-bold">
+              Reject this purchase
+            </h2>
+            <p className="small text-secondary">
+              The reservation is released and no ticket numbers are assigned. A reason is required and may be sent to
+              the buyer.
+            </p>
+            <form onSubmit={handleSubmit(reject)}>
+              <label className="form-label small fw-semibold" htmlFor="reason">
+                Reason
+              </label>
+              <textarea
+                id="reason"
+                rows={3}
+                className={`form-control ${rejectErrors.reason ? 'is-invalid' : ''}`}
+                {...register('reason')}
+              />
+              {rejectErrors.reason ? <div className="invalid-feedback d-block">{rejectErrors.reason.message}</div> : null}
+              <div className="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setShowReject(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-danger btn-sm" disabled={busy}>
+                  {busy ? 'Rejecting\u2026' : 'Reject purchase'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
