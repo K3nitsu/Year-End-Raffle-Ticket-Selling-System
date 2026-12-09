@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ASSET_BUCKET, publicAssetUrl, safeErrorMessage, supabase } from '../../lib/supabase';
+import { formatDateTime } from '../../lib/format';
+import { ConfirmDialog, InlineAlert, Loading } from '../../components/UI';
+import type { SalesStatus } from '../../lib/constants';
+import type { RaffleSettings } from '../../types';
+
+type FormState = {
+  raffle_title: string;
+  raffle_description: string;
+  terms_text: string;
+  prize_details: string;
+  draw_at: string;
+  organizer_contact_email: string;
+  gcash_number: string;
+  gcash_account_name: string;
+  payment_instructions: string;
+  ticket_price: string;
+  reservation_hours: string;
+  send_rejection_emails: boolean;
+  allow_viewer_proof_access: boolean;
+};
+
+const EMPTY: FormState = {
+  raffle_title: '',
+  raffle_description: '',
+  terms_text: '',
+  prize_details: '',
+  draw_at: '',
+  organizer_contact_email: '',
+  gcash_number: '',
+  gcash_account_name: '',
+  payment_instructions: '',
+  ticket_price: '0',
+  reservation_hours: '24',
+  send_rejection_emails: true,
+  allow_viewer_proof_access: false,
+};
+
+function toLocalInput(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+export function SettingsPage() {
+  const [settings, setSettings] = useState<RaffleSettings | null>(null);
+  const [form, setForm] = useState<FormState>(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [qrFile, setQrFile] = useState<File | null>(null);
+  const [pendingSales, setPendingSales] = useState<SalesStatus | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error: queryError } = await supabase.from('raffle_settings').select('*').eq('id', 1).maybeSingle();
+    if (queryError || !data) {
+      setError(safeErrorMessage(queryError, 'Settings could not be loaded.'));
+    } else {
+      const row = data as RaffleSettings;
+      setSettings(row);
+      setForm({
+        raffle_title: row.raffle_title,
+        raffle_description: row.raffle_description,
+        terms_text: row.terms_text,
+        prize_details: row.prize_details,
+        draw_at: toLocalInput(row.draw_at),
+        organizer_contact_email: row.organizer_contact_email,
+        gcash_number: row.gcash_number,
+        gcash_account_name: row.gcash_account_name,
+        payment_instructions: row.payment_instructions,
+        ticket_price: String(row.ticket_price ?? 0),
+        reservation_hours: String(row.reservation_hours ?? 24),
+        send_rejection_emails: row.send_rejection_emails,
+        allow_viewer_proof_access: row.allow_viewer_proof_access,
+      });
+      setError(null);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const patch = (values: Partial<FormState>) => setForm((current) => ({ ...current, ...values }));
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+
+    if (qrFile) {
+      const extension = qrFile.type === 'image/png' ? 'png' : qrFile.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `gcash-qr-${Date.now()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, qrFile, { upsert: true });
+      if (uploadError) {
+        setBusy(false);
+        setError('The GCash QR image could not be uploaded.');
+        return;
+      }
+      const { error: qrError } = await supabase.rpc('update_raffle_settings', { p_patch: { gcash_qr_path: path } });
+      if (qrError) {
+        setBusy(false);
+        setError(safeErrorMessage(qrError));
+        return;
+      }
+      setQrFile(null);
+    }
+
+    const { error: rpcError } = await supabase.rpc('update_raffle_settings', {
+      p_patch: {
+        raffle_title: form.raffle_title,
+        raffle_description: form.raffle_description,
+        terms_text: form.terms_text,
+        prize_details: form.prize_details,
+        draw_at: form.draw_at ? new Date(form.draw_at).toISOString() : '',
+        organizer_contact_email: form.organizer_contact_email,
+        gcash_number: form.gcash_number,
+        gcash_account_name: form.gcash_account_name,
+        payment_instructions: form.payment_instructions,
+        ticket_price: Number(form.ticket_price),
+        reservation_hours: Number(form.reservation_hours),
+        send_rejection_emails: form.send_rejection_emails,
+        allow_viewer_proof_access: form.allow_viewer_proof_access,
+      },
+    });
+    setBusy(false);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError, 'The settings could not be saved.'));
+      return;
+    }
+    setNotice('Settings saved.');
+    void load();
+  };
+
+  const changeSalesStatus = async () => {
+    if (!pendingSales) return;
+    setBusy(true);
+    const { error: rpcError } = await supabase.rpc('update_raffle_settings', { p_patch: { sales_status: pendingSales } });
+    setBusy(false);
+    setPendingSales(null);
+    if (rpcError) {
+      setError(safeErrorMessage(rpcError));
+      return;
+    }
+    setNotice(`Sales status is now ${pendingSales}.`);
+    void load();
+  };
+
+  if (loading) return <Loading label="Loading settings..." />;
+
+  const qrUrl = publicAssetUrl(settings?.gcash_qr_path);
+
+  return (
+    <>
+      <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h1 className="h3 fw-bold mb-1">Raffle settings</h1>
+          <p className="small text-secondary mb-0">
+            Last updated {formatDateTime(settings?.updated_at)}. Ticket numbers are fixed at 751 to 875.
+          </p>
+        </div>
+        <span className="badge text-bg-dark">Sales: {settings?.sales_status ?? '-'}</span>
+      </header>
+
+      {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
+      {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
+
+      <div className="row g-3">
+        <div className="col-lg-7">
+          <div className="card-clean p-4 mb-3">
+            <h2 className="section-title mb-3">Raffle information</h2>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="title">
+                Raffle title
+              </label>
+              <input id="title" className="form-control" value={form.raffle_title} onChange={(e) => patch({ raffle_title: e.target.value })} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="description">
+                Short description
+              </label>
+              <textarea id="description" rows={2} className="form-control" value={form.raffle_description} onChange={(e) => patch({ raffle_description: e.target.value })} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="prizes">
+                Prize details
+              </label>
+              <textarea id="prizes" rows={3} className="form-control" value={form.prize_details} onChange={(e) => patch({ prize_details: e.target.value })} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="terms">
+                Terms, eligibility and draw details
+              </label>
+              <textarea id="terms" rows={5} className="form-control" value={form.terms_text} onChange={(e) => patch({ terms_text: e.target.value })} />
+              <div className="form-text">Publish only details the organizers have confirmed.</div>
+            </div>
+            <div className="row g-3">
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="draw">
+                  Draw date and time
+                </label>
+                <input id="draw" type="datetime-local" className="form-control" value={form.draw_at} onChange={(e) => patch({ draw_at: e.target.value })} />
+              </div>
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="contact">
+                  Organizer contact email
+                </label>
+                <input id="contact" type="email" className="form-control" value={form.organizer_contact_email} onChange={(e) => patch({ organizer_contact_email: e.target.value })} />
+              </div>
+            </div>
+          </div>
+
+          <div className="card-clean p-4">
+            <h2 className="section-title mb-3">Price and reservation</h2>
+            <div className="row g-3">
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="price">
+                  Price per ticket (PHP)
+                </label>
+                <input id="price" type="number" min={0} step="0.01" className="form-control" value={form.ticket_price} onChange={(e) => patch({ ticket_price: e.target.value })} />
+              </div>
+              <div className="col-sm-6">
+                <label className="form-label small fw-semibold" htmlFor="hold">
+                  Reservation hold (hours)
+                </label>
+                <input id="hold" type="number" min={1} max={720} className="form-control" value={form.reservation_hours} onChange={(e) => patch({ reservation_hours: e.target.value })} />
+              </div>
+            </div>
+            <div className="form-check mt-3">
+              <input id="rejection-emails" type="checkbox" className="form-check-input" checked={form.send_rejection_emails} onChange={(e) => patch({ send_rejection_emails: e.target.checked })} />
+              <label className="form-check-label small" htmlFor="rejection-emails">
+                Send rejection emails to buyers
+              </label>
+            </div>
+            <div className="form-check">
+              <input id="viewer-proof" type="checkbox" className="form-check-input" checked={form.allow_viewer_proof_access} onChange={(e) => patch({ allow_viewer_proof_access: e.target.checked })} />
+              <label className="form-check-label small" htmlFor="viewer-proof">
+                Allow the records viewer to open payment proof (default: no)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-5">
+          <div className="card-clean p-4 mb-3">
+            <h2 className="section-title mb-3">GCash payment</h2>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="gcash-number">
+                GCash number
+              </label>
+              <input id="gcash-number" className="form-control" value={form.gcash_number} onChange={(e) => patch({ gcash_number: e.target.value })} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="gcash-name">
+                Account name
+              </label>
+              <input id="gcash-name" className="form-control" value={form.gcash_account_name} onChange={(e) => patch({ gcash_account_name: e.target.value })} />
+            </div>
+            <div className="mb-3">
+              <label className="form-label small fw-semibold" htmlFor="instructions">
+                Payment instructions
+              </label>
+              <textarea id="instructions" rows={3} className="form-control" value={form.payment_instructions} onChange={(e) => patch({ payment_instructions: e.target.value })} />
+            </div>
+            <div className="mb-2">
+              <label className="form-label small fw-semibold" htmlFor="qr">
+                QR image (replace)
+              </label>
+              <input id="qr" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} />
+            </div>
+            {qrUrl ? <img src={qrUrl} alt="Current GCash QR code" className="proof-preview" /> : <p className="small text-secondary">No QR image set.</p>}
+          </div>
+
+          <div className="card-clean p-4">
+            <h2 className="section-title mb-2">Sales control</h2>
+            <p className="small text-secondary">
+              Pausing or closing sales blocks new submissions on the server. Pending purchases can still be reviewed.
+            </p>
+            <div className="d-flex flex-wrap gap-2">
+              <button className="btn btn-success btn-sm" disabled={busy || settings?.sales_status === 'OPEN'} onClick={() => setPendingSales('OPEN')}>
+                Open sales
+              </button>
+              <button className="btn btn-outline-warning btn-sm" disabled={busy || settings?.sales_status === 'PAUSED'} onClick={() => setPendingSales('PAUSED')}>
+                Pause sales
+              </button>
+              <button className="btn btn-outline-danger btn-sm" disabled={busy || settings?.sales_status === 'CLOSED'} onClick={() => setPendingSales('CLOSED')}>
+                Close sales
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="d-flex gap-2 mt-4">
+        <button className="btn btn-primary" onClick={() => void save()} disabled={busy}>
+          {busy ? 'Saving...' : 'Save settings'}
+        </button>
+        <button className="btn btn-outline-secondary" onClick={() => void load()} disabled={busy}>
+          Discard changes
+        </button>
+      </div>
+
+      {pendingSales ? (
+        <ConfirmDialog
+          title={`Set sales status to ${pendingSales}?`}
+          confirmLabel="Confirm"
+          tone={pendingSales === 'CLOSED' ? 'danger' : 'primary'}
+          busy={busy}
+          onCancel={() => setPendingSales(null)}
+          onConfirm={() => void changeSalesStatus()}
+        >
+          {pendingSales === 'OPEN'
+            ? 'The public purchase form starts accepting new requests.'
+            : 'New requests are blocked. Existing pending purchases keep their reservation until it expires.'}
+        </ConfirmDialog>
+      ) : null}
+    </>
+  );
+}
