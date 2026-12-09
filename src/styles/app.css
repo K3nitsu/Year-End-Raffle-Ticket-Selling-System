@@ -1247,3 +1247,19 @@ details.hero-panel[open] summary {
   width: 32px;
   height: 32px;
 }
+
+/* Campus photo behind the buy-page hero, faded into the blue. */
+section.public-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+section.public-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/campus.jpg') center 40% / cover no-repeat;
+  opacity: 0.16;
+  pointer-events: none;
+}

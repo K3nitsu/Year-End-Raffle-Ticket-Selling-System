@@ -35,6 +35,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
           <span>
             {RAFFLE_NAME} raffle tickets {'\u00b7'} Made by MPC-ACEL
+            <span className="d-block">Campus photo: MPC Office of the College President</span>
           </span>
           <nav className="d-flex gap-3" aria-label="Legal">
             <Link to="/terms" className="link-secondary">
