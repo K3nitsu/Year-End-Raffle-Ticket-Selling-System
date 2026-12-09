@@ -46,17 +46,31 @@ Deno.serve(async (request) => {
     const purchaseId = typeof body.purchaseId === 'string' ? body.purchaseId : '';
     if (!purchaseId) return json({ error: 'purchaseId is required.' }, 400);
 
-    const { data: purchase } = await admin
-      .from('purchases')
-      .select('payment_proof_path')
-      .eq('id', purchaseId)
-      .maybeSingle();
+    // Optional: a receipt sent later to pay the rest of a short payment.
+    const topUpId = typeof body.topUpId === 'string' ? body.topUpId : '';
+    let proofPath: string | null = null;
+    if (topUpId) {
+      const { data: topUp } = await admin
+        .from('purchase_top_ups')
+        .select('payment_proof_path')
+        .eq('id', topUpId)
+        .eq('purchase_id', purchaseId)
+        .maybeSingle();
+      proofPath = topUp?.payment_proof_path ?? null;
+    } else {
+      const { data: purchase } = await admin
+        .from('purchases')
+        .select('payment_proof_path')
+        .eq('id', purchaseId)
+        .maybeSingle();
+      proofPath = purchase?.payment_proof_path ?? null;
+    }
 
-    if (!purchase?.payment_proof_path) return json({ error: 'Payment proof not found.' }, 404);
+    if (!proofPath) return json({ error: 'Payment proof not found.' }, 404);
 
     const { data: signed, error: signError } = await admin.storage
       .from('payment-proofs')
-      .createSignedUrl(purchase.payment_proof_path, 60);
+      .createSignedUrl(proofPath, 60);
 
     if (signError || !signed?.signedUrl) return json({ error: 'The proof could not be opened.' }, 500);
 

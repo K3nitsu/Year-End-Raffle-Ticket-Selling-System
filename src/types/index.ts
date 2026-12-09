@@ -22,6 +22,12 @@ export interface Purchase {
   unit_price: number;
   total_amount: number;
   gcash_reference: string | null;
+  /** Amount read from the receipt screenshot (OCR); null on older purchases. */
+  receipt_amount?: number | null;
+  payment_method?: string | null;
+  amount_paid?: number | null;
+  top_up_due_at?: string | null;
+  unpaid_balance_banned_at?: string | null;
   status: PurchaseStatus;
   payment_proof_path: string;
   rejection_reason: string | null;
@@ -44,6 +50,9 @@ export interface RaffleSettings {
   gcash_account_name: string;
   payment_instructions: string;
   gcash_qr_path: string | null;
+  maya_number?: string;
+  maya_account_name?: string;
+  maya_qr_path?: string | null;
   ticket_price: number;
   reservation_hours: number;
   sales_status: SalesStatus;
@@ -127,6 +136,29 @@ export interface PurchaseStatusView {
   created_at: string;
   reviewed_at: string | null;
   rejection_reason: string | null;
+  amount_paid?: number | null;
+  balance_due?: number | null;
+  change_due?: number | null;
+  top_up_due_at?: string | null;
+}
+
+export interface PurchaseTopUp {
+  id: string;
+  purchase_id: string;
+  payment_method: string;
+  gcash_reference: string;
+  payment_proof_path: string;
+  amount: number;
+  created_at: string;
+}
+
+export interface TopUpResult {
+  purchase_reference: string;
+  amount_paid: number;
+  total_amount: number;
+  balance_due: number;
+  change_due: number;
+  top_up_due_at: string | null;
 }
 
 export interface CreatePurchaseResult {
@@ -138,4 +170,8 @@ export interface CreatePurchaseResult {
   quantity?: number;
   total_amount?: number;
   reservation_expires_at?: string;
+  amount_paid?: number;
+  balance_due?: number;
+  change_due?: number;
+  top_up_due_at?: string | null;
 }

@@ -14,6 +14,8 @@ type FormState = {
   organizer_contact_email: string;
   gcash_number: string;
   gcash_account_name: string;
+  maya_number: string;
+  maya_account_name: string;
   payment_instructions: string;
   ticket_price: string;
   reservation_hours: string;
@@ -30,12 +32,17 @@ const EMPTY: FormState = {
   organizer_contact_email: '',
   gcash_number: '',
   gcash_account_name: '',
+  maya_number: '',
+  maya_account_name: '',
   payment_instructions: '',
   ticket_price: '0',
   reservation_hours: '24',
   send_rejection_emails: true,
   allow_viewer_proof_access: false,
 };
+
+type QrKey = 'gcash' | 'maya';
+const QR_LABELS: Record<QrKey, string> = { gcash: 'GCash', maya: 'Maya' };
 
 function toLocalInput(value: string | null): string {
   if (!value) return '';
@@ -51,7 +58,7 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [qrFile, setQrFile] = useState<File | null>(null);
+  const [qrFiles, setQrFiles] = useState<Partial<Record<QrKey, File>>>({});
   const [pendingSales, setPendingSales] = useState<SalesStatus | null>(null);
 
   const load = useCallback(async () => {
@@ -71,6 +78,8 @@ export function SettingsPage() {
         organizer_contact_email: row.organizer_contact_email,
         gcash_number: row.gcash_number,
         gcash_account_name: row.gcash_account_name,
+        maya_number: row.maya_number ?? '',
+        maya_account_name: row.maya_account_name ?? '',
         payment_instructions: row.payment_instructions,
         ticket_price: String(row.ticket_price ?? 0),
         reservation_hours: String(row.reservation_hours ?? 24),
@@ -104,8 +113,9 @@ export function SettingsPage() {
       setError('Reservation hold must be a whole number of hours from 1 to 720.');
       return;
     }
-    if (settings?.sales_status === 'OPEN' && (price <= 0 || !form.gcash_number.trim())) {
-      setError('Sales are open, so the ticket price must be above 0 and the GCash number cannot be empty.');
+    const anyAccount = [form.gcash_number, form.maya_number].some((value) => value.trim());
+    if (settings?.sales_status === 'OPEN' && (price <= 0 || !anyAccount)) {
+      setError('Sales are open, so the ticket price must be above 0 and a GCash or Maya number must be set.');
       return;
     }
     if (form.organizer_contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.organizer_contact_email.trim())) {
@@ -115,23 +125,25 @@ export function SettingsPage() {
 
     setBusy(true);
 
-    if (qrFile) {
+    for (const key of Object.keys(qrFiles) as QrKey[]) {
+      const qrFile = qrFiles[key];
+      if (!qrFile) continue;
       const extension = qrFile.type === 'image/png' ? 'png' : qrFile.type === 'image/webp' ? 'webp' : 'jpg';
-      const path = `gcash-qr-${Date.now()}.${extension}`;
+      const path = `${key}-qr-${Date.now()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, qrFile, { upsert: true });
       if (uploadError) {
         setBusy(false);
-        setError('The GCash QR image could not be uploaded.');
+        setError(`The ${QR_LABELS[key]} QR image could not be uploaded.`);
         return;
       }
-      const { error: qrError } = await supabase.rpc('update_raffle_settings', { p_patch: { gcash_qr_path: path } });
+      const { error: qrError } = await supabase.rpc('update_raffle_settings', { p_patch: { [`${key}_qr_path`]: path } });
       if (qrError) {
         setBusy(false);
         setError(safeErrorMessage(qrError));
         return;
       }
-      setQrFile(null);
     }
+    setQrFiles({});
 
     const { error: rpcError } = await supabase.rpc('update_raffle_settings', {
       p_patch: {
@@ -143,6 +155,8 @@ export function SettingsPage() {
         organizer_contact_email: form.organizer_contact_email,
         gcash_number: form.gcash_number,
         gcash_account_name: form.gcash_account_name,
+        maya_number: form.maya_number,
+        maya_account_name: form.maya_account_name,
         payment_instructions: form.payment_instructions,
         ticket_price: price,
         reservation_hours: hours,
@@ -177,7 +191,43 @@ export function SettingsPage() {
 
   if (loading) return <Loading label="Loading settings..." />;
 
-  const qrUrl = publicAssetUrl(settings?.gcash_qr_path);
+  const qrUrls: Record<QrKey, string | null> = {
+    gcash: publicAssetUrl(settings?.gcash_qr_path),
+    maya: publicAssetUrl(settings?.maya_qr_path),
+  };
+  const qrInput = (key: QrKey) => (
+    <>
+      <div className="mb-2">
+        <label className="form-label small fw-semibold" htmlFor={`${key}-qr`}>
+          {QR_LABELS[key]} QR image (replace)
+        </label>
+        <input
+          id={`${key}-qr`}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="form-control"
+          onChange={(e) => {
+            const picked = e.target.files?.[0];
+            setQrFiles((current) => ({ ...current, [key]: picked }));
+          }}
+        />
+      </div>
+      {qrUrls[key] ? (
+        <img src={qrUrls[key] ?? ''} alt={`Current ${QR_LABELS[key]} QR code`} className="proof-preview" />
+      ) : (
+        <p className="small text-secondary mb-0">No QR image set.</p>
+      )}
+    </>
+  );
+  const field = (id: string, label: string, key: keyof FormState, hint?: string) => (
+    <div className="mb-3">
+      <label className="form-label small fw-semibold" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} className="form-control" value={String(form[key])} onChange={(e) => patch({ [key]: e.target.value } as Partial<FormState>)} />
+      {hint ? <div className="form-text">{hint}</div> : null}
+    </div>
+  );
 
   return (
     <>
@@ -272,32 +322,27 @@ export function SettingsPage() {
 
         <div className="col-lg-5">
           <div className="card-clean p-4 mb-3">
-            <h2 className="section-title mb-3">GCash payment</h2>
-            <div className="mb-3">
-              <label className="form-label small fw-semibold" htmlFor="gcash-number">
-                GCash number
-              </label>
-              <input id="gcash-number" className="form-control" value={form.gcash_number} onChange={(e) => patch({ gcash_number: e.target.value })} />
-            </div>
-            <div className="mb-3">
-              <label className="form-label small fw-semibold" htmlFor="gcash-name">
-                Account name
-              </label>
-              <input id="gcash-name" className="form-control" value={form.gcash_account_name} onChange={(e) => patch({ gcash_account_name: e.target.value })} />
-            </div>
-            <div className="mb-3">
+            <h2 className="section-title mb-1">Payment accounts</h2>
+            <p className="small text-secondary mb-3">
+              Buyers see only the accounts with a number filled in. Leave a number empty to turn that method off. Use QR
+              codes with no fixed amount.
+            </p>
+            <h3 className="h6 fw-bold">GCash</h3>
+            {field('gcash-number', 'GCash number', 'gcash_number')}
+            {field('gcash-name', 'Account name', 'gcash_account_name')}
+            {qrInput('gcash')}
+            <hr />
+            <h3 className="h6 fw-bold">Maya</h3>
+            {field('maya-number', 'Maya number', 'maya_number')}
+            {field('maya-name', 'Account name', 'maya_account_name')}
+            {qrInput('maya')}
+            <hr />
+            <div className="mb-0">
               <label className="form-label small fw-semibold" htmlFor="instructions">
                 Payment instructions
               </label>
               <textarea id="instructions" rows={3} className="form-control" value={form.payment_instructions} onChange={(e) => patch({ payment_instructions: e.target.value })} />
             </div>
-            <div className="mb-2">
-              <label className="form-label small fw-semibold" htmlFor="qr">
-                QR image (replace)
-              </label>
-              <input id="qr" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" onChange={(e) => setQrFile(e.target.files?.[0] ?? null)} />
-            </div>
-            {qrUrl ? <img src={qrUrl} alt="Current GCash QR code" className="proof-preview" /> : <p className="small text-secondary">No QR image set.</p>}
           </div>
 
           <div className="card-clean p-4">

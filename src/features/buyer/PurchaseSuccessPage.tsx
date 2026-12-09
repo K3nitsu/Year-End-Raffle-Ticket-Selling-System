@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { formatPeso } from '../../lib/pricing';
-import { relativeExpiry } from '../../lib/format';
+import { formatDateTime, relativeExpiry } from '../../lib/format';
 import { CopyButton, InlineAlert } from '../../components/UI';
 
 interface SuccessState {
@@ -10,6 +10,10 @@ interface SuccessState {
   quantity?: number | null;
   total?: number | null;
   expiresAt?: string | null;
+  paid?: number | null;
+  balanceDue?: number;
+  changeDue?: number;
+  topUpDueAt?: string | null;
 }
 
 export function PurchaseSuccessPage() {
@@ -53,18 +57,52 @@ export function PurchaseSuccessPage() {
           </InlineAlert>
         ) : null}
 
+        {(state.balanceDue ?? 0) > 0 ? (
+          <div className="topup-card mb-3" role="alert">
+            <h2 className="h6 fw-bold mb-1">You still owe {formatPeso(state.balanceDue ?? 0)}</h2>
+            <p className="small mb-2">
+              Send the remaining {formatPeso(state.balanceDue ?? 0)} by GCash or Maya, then open your status link and upload
+              that receipt
+              {state.topUpDueAt ? (
+                <>
+                  {' '}
+                  before <strong>{formatDateTime(state.topUpDueAt)}</strong>
+                </>
+              ) : null}
+              . If it is not paid in time, this purchase becomes invalid and your email can no longer buy raffle
+              tickets.
+            </p>
+            {statusLink ? (
+              <Link className="btn btn-primary btn-sm" to={statusLink}>
+                Upload the receipt for the rest
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+        {(state.changeDue ?? 0) > 0 ? (
+          <InlineAlert tone="info">
+            You paid {formatPeso(state.changeDue ?? 0)} more than the total. Contact the SSC staff to get your change.
+          </InlineAlert>
+        ) : null}
+
         <p className="small text-secondary">
           Your purchase is <strong>pending staff review</strong>. A staff member will compare your screenshot with the
-          GCash records. Ticket numbers are not given until the purchase is approved.
+          payment records. Ticket numbers are not given until the purchase is approved.
         </p>
 
         <dl className="row small mb-4">
           <dt className="col-5 col-sm-4 text-secondary fw-normal">Tickets requested</dt>
           <dd className="col-7 col-sm-8 fw-semibold">{state.quantity ?? '\u2014'}</dd>
-          <dt className="col-5 col-sm-4 text-secondary fw-normal">Amount to pay</dt>
+          <dt className="col-5 col-sm-4 text-secondary fw-normal">Total</dt>
           <dd className="col-7 col-sm-8 fw-semibold">
             {state.total === null || state.total === undefined ? '\u2014' : formatPeso(state.total)}
           </dd>
+          {state.paid != null ? (
+            <>
+              <dt className="col-5 col-sm-4 text-secondary fw-normal">Paid</dt>
+              <dd className="col-7 col-sm-8 fw-semibold">{formatPeso(state.paid)}</dd>
+            </>
+          ) : null}
           <dt className="col-5 col-sm-4 text-secondary fw-normal">Review window</dt>
           <dd className="col-7 col-sm-8 fw-semibold">
             {state.expiresAt ? `Reservation ends in ${relativeExpiry(state.expiresAt).toLowerCase()}` : '\u2014'}

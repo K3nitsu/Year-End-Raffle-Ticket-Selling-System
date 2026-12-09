@@ -8,6 +8,7 @@ import { formatDateTime } from '../../lib/format';
 import { publicAssetUrl } from '../../lib/supabase';
 import { CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
+import { paymentAccounts, type PaymentMethod } from '../../lib/paymentMethods';
 
 export function PurchasePage() {
   const { settings, availability, loading, error, needsSetup, reload } = usePublicRaffle();
@@ -22,11 +23,18 @@ export function PurchasePage() {
         quantity: result.quantity ?? null,
         total: result.total_amount ?? null,
         expiresAt: result.reservation_expires_at ?? null,
+        paid: result.amount_paid ?? null,
+        balanceDue: result.balance_due ?? 0,
+        changeDue: result.change_due ?? 0,
+        topUpDueAt: result.top_up_due_at ?? null,
       },
     });
   };
 
-  const qrUrl = publicAssetUrl(settings?.gcash_qr_path);
+  const accounts = paymentAccounts(settings);
+  const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null);
+  const account = accounts.find((item) => item.method === chosenMethod) ?? accounts[0] ?? null;
+  const qrUrl = publicAssetUrl(account?.qrPath);
   const canBuy = salesOpenFlag(availability);
 
   const salesOpen = availability?.sales_status === 'OPEN';
@@ -74,7 +82,7 @@ export function PurchasePage() {
               <h1>{settings?.raffle_title || RAFFLE_NAME}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||
-                  'One ticket, one chance. Pay through GCash, upload your proof, and a staff member will verify your purchase.'}
+                  'One ticket, one chance. Pay with GCash or Maya, upload your proof, and a staff member will verify your purchase.'}
               </p>
               <div className="d-flex flex-wrap gap-3 mb-4 hero-stats">
                 <div className="ticket-stub">
@@ -100,8 +108,8 @@ export function PurchasePage() {
                 <h2 className="h6 fw-bold mb-2 text-white">How it works</h2>
                 <ol className="hero-steps">
                   <li>Choose how many tickets you want.</li>
-                  <li>Send the exact total with GCash to the number on this page.</li>
-                  <li>Upload the screenshot of your GCash receipt.</li>
+                  <li>Send the exact total to one of the payment accounts on this page.</li>
+                  <li>Upload the screenshot of your receipt.</li>
                   <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
                 </ol>
               </div>
@@ -109,8 +117,8 @@ export function PurchasePage() {
                 <summary>How it works</summary>
                 <ol className="hero-steps">
                   <li>Choose how many tickets you want.</li>
-                  <li>Send the exact total with GCash to the number on this page.</li>
-                  <li>Upload the screenshot of your GCash receipt.</li>
+                  <li>Send the exact total to one of the payment accounts on this page.</li>
+                  <li>Upload the screenshot of your receipt.</li>
                   <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
                 </ol>
               </details>
@@ -129,7 +137,7 @@ export function PurchasePage() {
               <code>supabase/apply_all.sql</code> from this repository.
             </p>
             <p className="small text-secondary mb-0">
-              After that, reload this page. Then set the GCash details, price, terms and draw date in{' '}
+              After that, reload this page. Then set the GCash or Maya account, price, terms and draw date in{' '}
               <strong>Raffle settings</strong> and open ticket sales.
             </p>
           </div>
@@ -142,31 +150,49 @@ export function PurchasePage() {
           <div className="row g-4">
             <div className="col-lg-5">
               <div className="card-clean p-4 mb-4">
-                <h2 className="section-title mb-3">Pay with GCash</h2>
+                <h2 className="section-title mb-3">How to pay</h2>
+                {accounts.length > 1 ? (
+                  <div className="method-tabs mb-3" role="radiogroup" aria-label="Payment method">
+                    {accounts.map((item) => (
+                      <button
+                        key={item.method}
+                        type="button"
+                        role="radio"
+                        aria-checked={account?.method === item.method}
+                        className={`method-tab ${account?.method === item.method ? 'active' : ''}`}
+                        onClick={() => setChosenMethod(item.method)}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
                 <p className="small text-secondary mb-3">
-                  GCash payments are checked by a person. The website does not confirm payment automatically.
+                  Payments are checked by a person. The website does not confirm payment automatically.
                 </p>
-                {qrUrl ? (
+                {!account ? (
+                  <p className="small text-secondary">No payment account has been set yet.</p>
+                ) : qrUrl ? (
                   <div className="qr-frame mb-3">
-                    <img src={qrUrl} alt="GCash payment QR code" />
+                    <img src={qrUrl} alt={`${account.label} payment QR code`} />
                   </div>
                 ) : (
-                  <p className="small text-secondary">No GCash QR image has been set yet.</p>
+                  <p className="small text-secondary">No {account.label} QR image has been set yet.</p>
                 )}
                 <div className="mb-3">
                   <div className="copy-row">
                     <div>
-                      <div className="small text-secondary">GCash number</div>
-                      <div className="fw-bold fs-5 mono">{settings?.gcash_number || 'Not set'}</div>
+                      <div className="small text-secondary">{account?.numberLabel ?? 'Account number'}</div>
+                      <div className="fw-bold fs-5 mono">{account?.number || 'Not set'}</div>
                     </div>
-                    {settings?.gcash_number ? (
-                      <CopyButton text={settings.gcash_number.replace(/\s+/g, '')} label="Copy number" />
+                    {account?.number ? (
+                      <CopyButton text={account.number.replace(/\s+/g, '')} label="Copy number" />
                     ) : null}
                   </div>
                   <div className="copy-row">
                     <div>
                       <div className="small text-secondary">Account name</div>
-                      <div className="fw-semibold">{settings?.gcash_account_name || 'Not set'}</div>
+                      <div className="fw-semibold">{account?.accountName || 'Not set'}</div>
                     </div>
                   </div>
                   <div className="copy-row">
@@ -203,6 +229,9 @@ export function PurchasePage() {
               ) : availability && availability.available > 0 ? (
                 <PurchaseForm
                   settings={settings}
+                  accounts={accounts}
+                  method={account?.method ?? 'GCASH'}
+                  onMethodChange={setChosenMethod}
                   availability={availability}
                   onSubmitted={handleSubmitted}
                   onCapacityChanged={() => void reload()}
@@ -243,7 +272,7 @@ function MobileBuyBar({ price }: { price: number }) {
     <div className={`mobile-cta d-lg-none ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden}>
       <div className="small">
         <div className="fw-bold">{formatPeso(price)} per ticket</div>
-        <div className="text-secondary">Pay by GCash, get numbers by email</div>
+        <div className="text-secondary">Pay by GCash or Maya, get numbers by email</div>
       </div>
       <a
         href="#buy"

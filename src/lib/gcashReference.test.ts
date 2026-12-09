@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractGcashReference, formatGcashReference } from './gcashReference';
+import {
+  extractGcashReference,
+  extractPaymentAmount,
+  extractPaymentReference,
+  formatGcashReference,
+  formatPaymentReference,
+} from './gcashReference';
 
 describe('GCash reference from OCR text', () => {
   it('reads the number after "Ref No." with GCash grouping', () => {
@@ -39,5 +45,49 @@ describe('GCash reference from OCR text', () => {
   it('formats a 13-digit reference for display', () => {
     expect(formatGcashReference('6028871884223')).toBe('6028 871 884223');
     expect(formatGcashReference('1029384756')).toBe('1029384756');
+  });
+});
+
+import { extractGcashAmount } from './gcashReference';
+
+describe('GCash amount from OCR text', () => {
+  it('reads the Amount line, or Total Amount Sent', () => {
+    expect(extractGcashAmount('Amount 60.00\nTotal Amount Sent £60.00\nRef No. 6028 871 884223')).toBe(60);
+    expect(extractGcashAmount('Amount 20.00\nSend Money Fee 0.00\nTotal Amount Sent ₱ 20.00')).toBe(20);
+    expect(extractGcashAmount('Sent via GCash\nTotal Amount Sent ₱ 60.00')).toBe(60);
+  });
+
+  it('falls back to the Amount line and handles thousands and OCR slips', () => {
+    expect(extractGcashAmount('Amount PHP 1,000.00')).toBe(1000);
+    expect(extractGcashAmount('Amount 6O.00')).toBe(60);
+    expect(extractGcashAmount('Total Amount Sent\nP140.00')).toBe(140);
+  });
+
+  it('ignores phone numbers and dates without centavos', () => {
+    expect(extractGcashAmount('To +63 917 123 4567\nDec 10, 2026 12:41 AM')).toBeNull();
+    expect(extractGcashAmount('')).toBeNull();
+  });
+});
+
+describe('Maya references from OCR text', () => {
+  it('reads a Maya Reference ID in groups of four', () => {
+    expect(extractPaymentReference('Sent money\nReference ID 1A2B 3C4D 5E6F\nDec 9, 2026', 'MAYA')).toBe('1A2B3C4D5E6F');
+    expect(extractPaymentReference('Reference ID\n8F21 A0C3 77D1', 'MAYA')).toBe('8F21A0C377D1');
+    expect(extractPaymentReference('Reference ID 8F21 AOC3 77D1', 'MAYA')).toBe('8F21A0C377D1');
+  });
+
+  it('returns null without a readable reference', () => {
+    expect(extractPaymentReference('Reference ID\nPending', 'MAYA')).toBeNull();
+    expect(extractPaymentReference('Amount PHP 60.00', 'MAYA')).toBeNull();
+  });
+
+  it('reads a Total line when there is no Amount line', () => {
+    expect(extractPaymentAmount('Transfer to MPC SSC\nTotal PHP 1,250.00')).toBe(1250);
+    expect(extractPaymentAmount('Amount ₱60.00\nFee ₱0.00')).toBe(60);
+  });
+
+  it('formats references for display', () => {
+    expect(formatPaymentReference('1A2B3C4D5E6F', 'MAYA')).toBe('1A2B 3C4D 5E6F');
+    expect(formatPaymentReference('6028871884223', 'GCASH')).toBe('6028 871 884223');
   });
 });

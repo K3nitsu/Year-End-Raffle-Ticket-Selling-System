@@ -47,6 +47,11 @@ export function PurchasesPage() {
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
+    // Close short payments whose deadline passed (and ban those emails) first.
+    await supabase.rpc('enforce_unpaid_balances').then(
+      () => undefined,
+      () => undefined,
+    );
     const from = (page - 1) * PAGE_SIZE;
     let query = supabase
       .from('purchases')
@@ -169,7 +174,7 @@ export function PurchasesPage() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Name, email, reference or GCash ref"
+              placeholder="Name, email, reference or payment ref"
             />
           </div>
           <div className="col-6 col-md-2">
@@ -242,6 +247,9 @@ export function PurchasesPage() {
                       </div>
                     </div>
                     <StatusBadge status={row.status} />
+                    {row.status === 'PENDING' && row.amount_paid != null && Number(row.amount_paid) < Number(row.total_amount) ? (
+                      <span className="badge text-bg-danger ms-1">Owes balance</span>
+                    ) : null}
                   </div>
                   <div className="d-flex justify-content-between small mt-2 ps-5">
                     <span className="text-secondary">
@@ -311,6 +319,9 @@ export function PurchasesPage() {
                       <td className="small text-secondary text-nowrap">{formatDateTime(row.created_at)}</td>
                       <td>
                         <StatusBadge status={row.status} />
+                    {row.status === 'PENDING' && row.amount_paid != null && Number(row.amount_paid) < Number(row.total_amount) ? (
+                      <span className="badge text-bg-danger ms-1">Owes balance</span>
+                    ) : null}
                       </td>
                     </tr>
                   );

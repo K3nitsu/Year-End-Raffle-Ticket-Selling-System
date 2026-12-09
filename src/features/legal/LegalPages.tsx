@@ -58,18 +58,18 @@ export function PrivacyPage() {
       <ul>
         <li>Your full name and email address.</li>
         <li>How many tickets you request and the ticket numbers you receive.</li>
-        <li>The GCash reference number (Ref No.) on your receipt, which the website reads from your screenshot.</li>
+        <li>The payment app you used (GCash or Maya) and the reference number on your receipt, which the website reads from your screenshot.</li>
         <li>
-          The screenshot of your GCash receipt. It may show your GCash name, part of your mobile number, the amount
+          The screenshot of your payment receipt. It may show your account name, part of your mobile number, the amount
           and the date.
         </li>
         <li>The time you submitted your purchase and its status.</li>
       </ul>
-      <p>We do not ask for your password, GCash PIN, or any bank or card details. Never send these to anyone.</p>
+      <p>We do not ask for your password, PIN, OTP, or any card details. Never send these to anyone.</p>
 
       <h2 className="h5 fw-bold mt-4">Why we use it</h2>
       <ul>
-        <li>To check that your GCash payment arrived before we give you ticket numbers.</li>
+        <li>To check that your payment arrived before we give you ticket numbers.</li>
         <li>To email you about your purchase: received, approved with your ticket numbers, or not approved.</li>
         <li>To identify and contact winners after the draw.</li>
         <li>To prevent fake receipts, duplicate claims and other abuse.</li>
@@ -131,11 +131,24 @@ export function TermsPage() {
       <h2 className="h5 fw-bold mt-4">2. Price and payment</h2>
       <ul>
         <li>Each ticket costs {price}.</li>
-        <li>Pay only through GCash, to the number and account name shown on the buying page.</li>
+        <li>Pay only through GCash or Maya, to the accounts shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
         <li>
-          The screenshot must show the whole receipt with the GCash Ref No. clearly visible. A receipt whose Ref No. is
-          missing, cropped or unreadable is not accepted, and each receipt can be used for only one purchase.
+          The screenshot must show the whole receipt with the reference number (GCash Ref No. or Maya Reference ID) and the amount clearly visible. A receipt
+          whose Ref No. or amount is missing, cropped or unreadable is not accepted, and each receipt can be used for
+          only one purchase.
+        </li>
+        <li>
+          <strong>If you pay less than the total,</strong> your purchase is saved but not approved. You must send the
+          remaining balance by GCash or Maya and upload that receipt from your status link
+          {hours ? ` within ${hours} hours` : ' before your reservation ends'}.{' '}
+          <strong>
+            If the balance is not paid in time, the purchase becomes invalid
+            and your email can no longer buy raffle tickets.
+          </strong>
+        </li>
+        <li>
+          If you pay more than the total, your purchase is accepted. Contact the SSC staff to collect your change.
         </li>
         <li>Payments sent to any other number or account are not our responsibility.</li>
       </ul>
