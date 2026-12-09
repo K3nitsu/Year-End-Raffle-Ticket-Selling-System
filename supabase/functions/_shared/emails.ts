@@ -1,18 +1,31 @@
 /**
  * Email templates shared by the Edge Functions and the unit tests.
- * Plain text plus simple HTML. No secrets, no third-party template engine.
+ * Plain text plus simple HTML. Short and plain on purpose: buyers read these on a phone.
  */
+
+export interface ReceivedEmailData {
+  buyerName: string;
+  reference: string;
+  quantity: number;
+  totalAmount: number;
+  amountPaid: number | null;
+  /** Already formatted for display, for example "December 10, 2026 at 5:00 PM". */
+  topUpDueAt?: string | null;
+  raffleTitle: string;
+  statusUrl: string;
+  contactEmail: string;
+}
 
 export interface ApprovalEmailData {
   buyerName: string;
   reference: string;
-  program?: string | null;
-  section?: string | null;
   quantity: number;
   ticketNumbers: number[];
   amountPaid: number | null;
+  totalAmount?: number | null;
   raffleTitle: string;
   drawAt?: string | null;
+  statusUrl?: string | null;
   contactEmail: string;
 }
 
@@ -38,24 +51,105 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function peso(amount: number | null): string {
-  if (amount === null || !Number.isFinite(amount)) return 'Not set';
+function peso(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount)) return 'Not set';
   return `PHP ${amount.toFixed(2)}`;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Builds the link to the status page with the reference filled in. */
+export function statusLink(baseUrl: string, reference: string): string {
+  const base = (baseUrl || '').replace(/\/+$/, '');
+  return `${base}/status?ref=${encodeURIComponent(reference)}`;
 }
 
 function row(label: string, value: string): string {
   return `<tr><td style="padding:4px 8px 4px 0;color:#6b7280;vertical-align:top;">${escapeHtml(label)}</td><td style="padding:4px 0;font-weight:600;">${escapeHtml(value)}</td></tr>`;
 }
 
-function layout(title: string, bodyHtml: string): string {
+function para(text: string, extra = ''): string {
+  return `<p style="margin:12px 0 0;font-size:14px;${extra}">${escapeHtml(text)}</p>`;
+}
+
+function button(label: string, url: string): string {
+  return `<p style="margin:20px 0 0;"><a href="${escapeHtml(url)}" style="display:inline-block;background:#1b2333;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600;">${escapeHtml(label)}</a></p>`;
+}
+
+function layout(title: string, raffleTitle: string, bodyHtml: string): string {
   return [
-    '<!doctype html><html><body style="margin:0;padding:24px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1b2333;">',
-    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;border:1px solid #e3e6eb;">',
+    '<!doctype html><html><body style="margin:0;padding:16px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1b2333;">',
+    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;border:1px solid #e3e6eb;">',
+    `<p style="margin:0 0 6px;font-size:12px;color:#6b7280;">${escapeHtml(raffleTitle)}</p>`,
     `<h1 style="font-size:20px;margin:0 0 16px;">${escapeHtml(title)}</h1>`,
     bodyHtml,
-    '<p style="font-size:12px;color:#6b7280;margin-top:28px;">This is an automated message about your raffle ticket purchase.</p>',
+    '<p style="font-size:12px;color:#6b7280;margin-top:24px;">This is an automatic email. Replies to it are not read.</p>',
     '</div></body></html>',
   ].join('');
+}
+
+/** Sent right after the buyer submits. The purchase is waiting for a staff check. */
+export function buildReceivedEmail(data: ReceivedEmailData): BuiltEmail {
+  const paid = data.amountPaid;
+  const balance = paid === null ? 0 : Math.max(0, round2(data.totalAmount - paid));
+  const change = paid === null ? 0 : Math.max(0, round2(paid - data.totalAmount));
+
+  const next: string[] = [];
+  if (balance > 0) {
+    next.push(
+      `You still owe ${peso(balance)}. Pay it and upload the new receipt on the status page` +
+        (data.topUpDueAt ? ` before ${data.topUpDueAt}.` : '.'),
+      'If you do not, this purchase becomes invalid and this email can no longer buy raffle tickets.',
+    );
+  } else {
+    next.push('We will check your payment. You will get another email when it is approved.');
+  }
+  if (change > 0) {
+    next.push(`You paid ${peso(change)} more than the total. Ask SSC staff for your change.`);
+  }
+
+  const text = [
+    `Hi ${data.buyerName},`,
+    '',
+    'We got your raffle ticket order. It is not approved yet.',
+    '',
+    `Reference: ${data.reference}`,
+    `Raffle tickets: ${data.quantity}`,
+    `Total: ${peso(data.totalAmount)}`,
+    `Paid: ${peso(paid)}`,
+    ...(balance > 0 ? [`Balance: ${peso(balance)}`] : []),
+    '',
+    ...next,
+    '',
+    `Check your order: ${data.statusUrl}`,
+    'Use your reference and this email address.',
+    '',
+    `Questions? Email ${data.contactEmail}.`,
+  ].join('\n');
+
+  const html = layout(
+    'We got your order',
+    data.raffleTitle,
+    [
+      `<p style="margin:0;font-size:14px;">Hi ${escapeHtml(data.buyerName)},</p>`,
+      para('We got your raffle ticket order. It is not approved yet.'),
+      '<table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:12px;">',
+      row('Reference', data.reference),
+      row('Raffle tickets', String(data.quantity)),
+      row('Total', peso(data.totalAmount)),
+      row('Paid', peso(paid)),
+      ...(balance > 0 ? [row('Balance', peso(balance))] : []),
+      '</table>',
+      ...next.map((line, index) => para(line, index === 0 && balance > 0 ? 'color:#b45309;font-weight:600;' : '')),
+      button('Check your order', data.statusUrl),
+      para('Use your reference and this email address.', 'color:#6b7280;font-size:13px;'),
+      para(`Questions? Email ${data.contactEmail}.`, 'font-size:13px;'),
+    ].join(''),
+  );
+
+  return { subject: `Raffle ticket order received: ${data.reference}`, text, html };
 }
 
 export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
@@ -63,81 +157,78 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
     throw new Error('Ticket number count does not match the approved quantity.');
   }
   const numbers = data.ticketNumbers.join(', ');
+  const change =
+    data.amountPaid !== null && data.totalAmount != null ? Math.max(0, round2(data.amountPaid - data.totalAmount)) : 0;
+
   const text = [
-    `Hello ${data.buyerName},`,
+    `Hi ${data.buyerName},`,
     '',
-    'Your payment has been checked and your raffle ticket purchase is confirmed.',
+    'Your payment is approved. These are your raffle ticket numbers:',
     '',
-    `Raffle: ${data.raffleTitle}`,
-    ...(data.program ? [`Program: ${data.program}`] : []),
-    ...(data.section ? [`Section: ${data.section}`] : []),
-    `Purchase reference: ${data.reference}`,
-    `Approved ticket quantity: ${data.quantity}`,
-    `Ticket numbers: ${numbers}`,
-    `Amount paid: ${peso(data.amountPaid)}`,
-    ...(data.drawAt ? [`Draw date and time: ${data.drawAt}`] : []),
+    numbers,
     '',
-    'Keep this message. It is your proof that these ticket numbers were assigned to you.',
-    'A ticket receipt is proof of allocation only. It does not guarantee a winning ticket.',
+    `Reference: ${data.reference}`,
+    `Raffle tickets: ${data.quantity}`,
+    `Paid: ${peso(data.amountPaid)}`,
+    ...(data.drawAt ? [`Draw: ${data.drawAt}`] : []),
+    ...(change > 0 ? ['', `Ask SSC staff for your change of ${peso(change)}.`] : []),
     '',
-    `Questions? Contact the organizers at ${data.contactEmail}.`,
+    'Keep this email. It shows these numbers are yours.',
+    ...(data.statusUrl ? ['', `Check your order: ${data.statusUrl}`] : []),
     '',
-    data.raffleTitle,
+    `Questions? Email ${data.contactEmail}.`,
   ].join('\n');
 
   const html = layout(
-    'Your raffle ticket purchase is confirmed',
+    'Your raffle tickets are approved',
+    data.raffleTitle,
     [
-      `<p style="margin:0 0 12px;">Hello ${escapeHtml(data.buyerName)},</p>`,
-      '<p style="margin:0 0 16px;">Your payment has been checked and your raffle ticket purchase is confirmed.</p>',
-      '<table style="width:100%;font-size:14px;border-collapse:collapse;">',
-      row('Raffle', data.raffleTitle),
-      ...(data.program ? [row('Program', data.program)] : []),
-      ...(data.section ? [row('Section', data.section)] : []),
-      row('Purchase reference', data.reference),
-      row('Approved quantity', String(data.quantity)),
-      row('Ticket numbers', numbers),
-      row('Amount paid', peso(data.amountPaid)),
-      ...(data.drawAt ? [row('Draw date and time', data.drawAt)] : []),
+      `<p style="margin:0;font-size:14px;">Hi ${escapeHtml(data.buyerName)},</p>`,
+      para('Your payment is approved. These are your raffle ticket numbers:'),
+      `<p style="margin:12px 0 0;font-size:22px;font-weight:700;letter-spacing:0.5px;">${escapeHtml(numbers)}</p>`,
+      '<table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:12px;">',
+      row('Reference', data.reference),
+      row('Raffle tickets', String(data.quantity)),
+      row('Paid', peso(data.amountPaid)),
+      ...(data.drawAt ? [row('Draw', data.drawAt)] : []),
       '</table>',
-      '<p style="margin:16px 0 0;font-size:13px;">Keep this message. It is your proof that these ticket numbers were assigned to you. A ticket receipt is proof of allocation only. It does not guarantee a winning ticket.</p>',
-      `<p style="margin:12px 0 0;font-size:13px;">Questions? Contact the organizers at ${escapeHtml(data.contactEmail)}.</p>`,
+      ...(change > 0 ? [para(`Ask SSC staff for your change of ${peso(change)}.`, 'font-weight:600;')] : []),
+      para('Keep this email. It shows these numbers are yours.'),
+      ...(data.statusUrl ? [button('Check your order', data.statusUrl)] : []),
+      para(`Questions? Email ${data.contactEmail}.`, 'font-size:13px;'),
     ].join(''),
   );
 
-  return { subject: 'Your Raffle Ticket Purchase Is Confirmed', text, html };
+  return { subject: `Raffle tickets approved: ${data.reference}`, text, html };
 }
 
 export function buildRejectionEmail(data: RejectionEmailData): BuiltEmail {
   const text = [
-    `Hello ${data.buyerName},`,
+    `Hi ${data.buyerName},`,
     '',
-    'Thank you for joining the raffle. After review, the organizers could not approve this purchase.',
+    'We could not approve your raffle ticket order.',
     '',
-    `Raffle: ${data.raffleTitle}`,
-    `Purchase reference: ${data.reference}`,
+    `Reference: ${data.reference}`,
     ...(data.reason ? [`Reason: ${data.reason}`] : []),
     '',
-    'No ticket numbers were assigned for this purchase. The organizers handle any refund or follow-up',
-    `directly. If you think this decision is incorrect, contact ${data.contactEmail}.`,
-    '',
-    data.raffleTitle,
+    'No raffle ticket numbers were given for this order.',
+    `If you think this is a mistake, email ${data.contactEmail} with your reference.`,
   ].join('\n');
 
   const html = layout(
-    'Update on your raffle ticket purchase',
+    'Your order was not approved',
+    data.raffleTitle,
     [
-      `<p style="margin:0 0 12px;">Hello ${escapeHtml(data.buyerName)},</p>`,
-      '<p style="margin:0 0 16px;">Thank you for joining the raffle. After review, the organizers could not approve this purchase.</p>',
-      '<table style="width:100%;font-size:14px;border-collapse:collapse;">',
-      row('Raffle', data.raffleTitle),
-      row('Purchase reference', data.reference),
+      `<p style="margin:0;font-size:14px;">Hi ${escapeHtml(data.buyerName)},</p>`,
+      para('We could not approve your raffle ticket order.'),
+      '<table style="width:100%;font-size:14px;border-collapse:collapse;margin-top:12px;">',
+      row('Reference', data.reference),
       ...(data.reason ? [row('Reason', data.reason)] : []),
       '</table>',
-      '<p style="margin:16px 0 0;font-size:13px;">No ticket numbers were assigned for this purchase. The organizers handle any refund or follow-up directly. This email is not a refund notice.</p>',
-      `<p style="margin:12px 0 0;font-size:13px;">If you think this decision is incorrect, contact ${escapeHtml(data.contactEmail)}.</p>`,
+      para('No raffle ticket numbers were given for this order.'),
+      para(`If you think this is a mistake, email ${data.contactEmail} with your reference.`, 'font-size:13px;'),
     ].join(''),
   );
 
-  return { subject: 'Update on Your Raffle Ticket Purchase', text, html };
+  return { subject: `Raffle ticket order not approved: ${data.reference}`, text, html };
 }

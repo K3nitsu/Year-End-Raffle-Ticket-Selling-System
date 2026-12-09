@@ -9,8 +9,11 @@ import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMetho
 import { CopyButton } from '../../components/UI';
 import type { TopUpResult } from '../../types';
 
+/** How the buyer proved it is their purchase: status link, or reference + email. */
+export type PurchaseAccess = { token: string } | { reference: string; email: string };
+
 interface Props {
-  token: string;
+  access: PurchaseAccess;
   accounts: PaymentAccount[];
   balanceDue: number;
   dueAt: string | null;
@@ -18,7 +21,7 @@ interface Props {
 }
 
 /** Upload the payment receipt for the rest of a short payment. */
-export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props) {
+export function TopUpForm({ access, accounts, balanceDue, dueAt, onPaid }: Props) {
   const [method, setMethod] = useState<PaymentMethod>(accounts[0]?.method ?? 'GCASH');
   const account = accounts.find((item) => item.method === method) ?? null;
   const refLabel = REFERENCE_LABELS[method];
@@ -101,14 +104,25 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
       setError('The screenshot could not be uploaded. Check your connection, wait a minute and try again.');
       return;
     }
-    const { data, error: rpcError } = await supabase.rpc('submit_top_up', {
-      p_token: token,
+    const receipt = {
       p_gcash_reference: reference,
       p_payment_proof_path: path,
       p_receipt_amount: amount,
       p_payment_method: method,
-    });
+    };
+    const { data, error: rpcError } =
+      'token' in access
+        ? await supabase.rpc('submit_top_up', { p_token: access.token, ...receipt })
+        : await supabase.rpc('submit_top_up_by_reference', {
+            p_reference: access.reference,
+            p_email: access.email,
+            ...receipt,
+          });
     setBusy(false);
+    if (data && typeof data === 'object' && 'error' in data) {
+      setError(String((data as { error: unknown }).error));
+      return;
+    }
     if (rpcError || !data) {
       setError(safeErrorMessage(rpcError, 'The receipt could not be added. Please try again.'));
       return;
@@ -132,7 +146,7 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
             before <strong>{formatDateTime(dueAt)}</strong> ({relativeExpiry(dueAt).toLowerCase()})
           </>
         ) : null}
-        . If it is not paid in time, this purchase becomes invalid and your email can no longer buy raffle tickets.
+        . If you don&apos;t, this order is invalid and your email is blocked.
       </p>
 
       {accounts.length > 1 ? (
@@ -172,7 +186,7 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
       ) : null}
 
       <label className="form-label small fw-semibold" htmlFor="topup-proof">
-        Receipt for the remaining balance
+        Receipt for the rest
       </label>
       <div className={`dropzone ${error ? 'is-invalid' : ''}`}>
         {preview && !error ? (
@@ -183,7 +197,7 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
           </span>
         )}
         <div className="small">
-          <div className="fw-semibold text-break">{file ? file.name : 'Click to choose your screenshot'}</div>
+          <div className="fw-semibold text-break">{file ? file.name : 'Tap to choose your receipt'}</div>
           <div className="text-secondary">JPEG, PNG or WebP. Maximum 5 MB.</div>
         </div>
         <input

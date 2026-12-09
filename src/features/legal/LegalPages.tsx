@@ -126,11 +126,11 @@ export function TermsPage() {
       </p>
 
       <h2 className="h5 fw-bold mt-4">1. Who can join</h2>
-      <p>Anyone can buy tickets. You must give your real name and an email address you can check.</p>
+      <p>Anyone can buy raffle tickets. You must give your real name and an email address you can check.</p>
 
       <h2 className="h5 fw-bold mt-4">2. Price and payment</h2>
       <ul>
-        <li>Each ticket costs {price}.</li>
+        <li>Each raffle ticket costs {price}.</li>
         <li>Pay only through GCash or Maya, to the accounts shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
         <li>

@@ -81,7 +81,7 @@ export function DashboardPage() {
               <StatCard accent="gold" label="Pending review" value={stats.pending} hint="Needs a staff decision" />
             </div>
             <div className="col-6 col-lg-3">
-              <StatCard accent="blue" label="Reserved" value={stats.reserved} hint="Tickets held for pending purchases" />
+              <StatCard accent="blue" label="Reserved" value={stats.reserved} hint="Raffle tickets held for pending orders" />
             </div>
             <div className="col-6 col-lg-3">
               <StatCard accent="slate" label="Available" value={stats.available} hint="Can still be requested" />
@@ -101,11 +101,11 @@ export function DashboardPage() {
               <div className="card-clean p-4 h-100">
                 <h2 className="section-title mb-2">What needs attention</h2>
                 {stats.pending === 0 ? (
-                  <EmptyState title="No pending purchases" hint="New submissions will appear here." />
+                  <EmptyState title="No pending purchases" hint="New orders show up here." />
                 ) : (
                   <p className="small text-secondary mb-3">
-                    {stats.pending} purchase{stats.pending === 1 ? '' : 's'} waiting for manual GCash verification.
-                    Reservations expire automatically, so review them early.
+                    {stats.pending} purchase{stats.pending === 1 ? '' : 's'} waiting for review. Check them
+                    before they expire.
                   </p>
                 )}
                 {can(profile?.role, 'purchase:review') ? (

@@ -131,10 +131,19 @@ sender configuration in any `VITE_*` variable.
    supabase functions deploy expire-reservations
    ```
 4. Schedule the two jobs (Dashboard, Integrations, Cron, or pg_cron):
-   - `process-email-outbox` every 5 minutes.
+   - `process-email-outbox` every 1 minute.
    - `expire-reservations` every 15 minutes.
-   Both are called with the service-role bearer token. `process-email-outbox`
-   also accepts a Super Admin session so the dashboard **Retry** button works.
+   Both are called with the service-role bearer token.
+
+   Buyers get two emails: **order received** (right after they submit) and
+   **approved** or **not approved** (after a staff check). The site also asks
+   `process-email-outbox` to send right away after a buyer submits and after
+   staff approve or reject, so the cron job is only the backup. Without a
+   staff sign-in the function only sends fresh "order received" emails, and it
+   claims each job before sending, so nothing is sent twice. If your project
+   uses the new `sb_publishable_...` keys, deploy it with
+   `supabase functions deploy process-email-outbox --no-verify-jwt` (the
+   function checks callers itself).
 
 Approval and ticket allocation are committed **before** the email is queued.
 A Brevo outage leaves the purchase approved, marks the job `FAILED`, and the

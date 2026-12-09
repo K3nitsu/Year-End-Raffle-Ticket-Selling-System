@@ -4,6 +4,14 @@ import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { EmptyState, InlineAlert, Loading } from '../../components/UI';
 import type { EmailOutboxRow } from '../../types';
 
+const TYPE_LABELS: Record<string, string> = {
+  RECEIVED: 'Order received',
+  APPROVAL: 'Approved',
+  REJECTION: 'Not approved',
+};
+
+const STATUS_LABELS: Record<string, string> = { SENT: 'Sent', FAILED: 'Failed', PENDING: 'Waiting' };
+
 export function EmailOutboxPage() {
   const [rows, setRows] = useState<EmailOutboxRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +58,7 @@ export function EmailOutboxPage() {
       void load();
       return;
     }
-    setNotice('The email was accepted by Brevo. Ticket numbers were not changed.');
+    setNotice('Email sent.');
     void load();
   };
 
@@ -60,7 +68,7 @@ export function EmailOutboxPage() {
         <div>
           <h1 className="h3 fw-bold mb-1">Email delivery</h1>
           <p className="small text-secondary mb-0">
-            Approval emails queue after the purchase is approved. Failures never undo an approval.
+            Buyers get an email when they submit and when their purchase is approved or not approved.
           </p>
         </div>
         <button className="btn btn-outline-secondary btn-sm" onClick={() => void load()}>
@@ -70,18 +78,18 @@ export function EmailOutboxPage() {
 
       {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
       {notice ? <InlineAlert tone="success">{notice}</InlineAlert> : null}
-      {loading ? <Loading label="Loading email jobs..." /> : null}
+      {loading ? <Loading label="Loading emails..." /> : null}
 
       {!loading && rows.length === 0 ? (
         <div className="card-clean">
-          <EmptyState title="No email jobs yet" hint="Approved or rejected purchases appear here." />
+          <EmptyState title="No emails yet" hint="Emails show here after someone buys a raffle ticket." />
         </div>
       ) : null}
 
       {rows.length > 0 ? (
         <div className="card-clean p-3">
           <div className="table-responsive">
-            <table className="table table-sm align-middle mb-0">
+            <table className="table table-stack table-sm align-middle mb-0">
               <thead>
                 <tr className="small text-secondary">
                   <th scope="col">Type</th>
@@ -96,9 +104,9 @@ export function EmailOutboxPage() {
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="small fw-semibold">{row.notification_type}</td>
-                    <td className="small">{row.recipient_email}</td>
-                    <td className="small">
+                    <td data-label="Email" className="small fw-semibold">{TYPE_LABELS[row.notification_type] ?? row.notification_type}</td>
+                    <td data-label="To" className="small">{row.recipient_email}</td>
+                    <td data-label="Status" className="small">
                       <span
                         className={`badge ${
                           row.status === 'SENT'
@@ -108,13 +116,13 @@ export function EmailOutboxPage() {
                               : 'text-bg-warning'
                         }`}
                       >
-                        {row.status}
+                        {STATUS_LABELS[row.status] ?? row.status}
                       </span>
                     </td>
-                    <td className="small">{row.attempt_count}</td>
-                    <td className="small">{formatDateTime(row.created_at)}</td>
-                    <td className="small text-secondary">{row.last_error_summary ?? '-'}</td>
-                    <td className="text-end">
+                    <td data-label="Tries" className="small">{row.attempt_count}</td>
+                    <td data-label="Queued" className="small">{formatDateTime(row.created_at)}</td>
+                    <td data-label="Error" className="small text-secondary">{row.last_error_summary ?? '-'}</td>
+                    <td data-label="" className="text-end">
                       {row.status !== 'SENT' ? (
                         <button
                           className="btn btn-outline-secondary btn-sm"

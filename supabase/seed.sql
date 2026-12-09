@@ -7,7 +7,7 @@ insert into public.raffle_settings (id, raffle_title, raffle_description, sales_
 values (
   1,
   'MPC Year-End Convocation 2026',
-  'Buy a ticket, pay through GCash, and wait for staff verification.',
+  'Win grocery packages or cash prizes this year-end! Each raffle ticket is one chance to win, so more tickets mean more chances. Pay in seconds with GCash or Maya.',
   'DRAFT'
 )
 on conflict (id) do nothing;

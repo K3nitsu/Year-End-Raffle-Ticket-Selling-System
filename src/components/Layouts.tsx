@@ -15,9 +15,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <header className="public-hero public-header">
         <div className="container py-3 d-flex justify-content-between align-items-center gap-2">
           <Link to="/" className="brand-mark">
-            <span className="logo" aria-hidden="true">
-              MPC
-            </span>
+            <img className="logo-img" src="/mpc-logo.png" alt="" width={36} height={36} />
             <span className="brand-text">
               <span className="full">{RAFFLE_NAME}</span>
               <span className="short">{RAFFLE_SHORT_NAME}</span>
@@ -35,7 +33,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-top bg-white py-3">
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
-          <span>{RAFFLE_NAME} raffle tickets</span>
+          <span>
+            {RAFFLE_NAME} raffle tickets {'\u00b7'} Made by MPC-ACEL
+            <span className="d-block">Campus photo: MPC Office of the College President</span>
+          </span>
           <nav className="d-flex gap-3" aria-label="Legal">
             <Link to="/terms" className="link-secondary">
               Terms and conditions
@@ -53,7 +54,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 const NAV_ITEMS = [
   { to: '/staff', label: 'Overview', icon: '\u25A6', end: true, permission: null },
   { to: '/staff/purchases', label: 'Purchases', icon: '\u2630', end: false, permission: null },
-  { to: '/staff/inventory', label: 'Ticket inventory', icon: '#', end: false, permission: null },
+  { to: '/staff/inventory', label: 'Raffle tickets', icon: '#', end: false, permission: null },
   { to: '/staff/settings', label: 'Raffle settings', icon: '\u2699', end: false, permission: 'settings:edit' as const },
   { to: '/staff/team', label: 'Staff accounts', icon: '\u263A', end: false, permission: 'staff:manage' as const },
   { to: '/staff/emails', label: 'Email delivery', icon: '\u2709', end: false, permission: 'email:view' as const },
@@ -79,9 +80,7 @@ export function AdminLayout() {
         <div className="admin-topline">
           <div className="brand d-flex align-items-center gap-2">
             <span className="brand-mark">
-              <span className="logo" aria-hidden="true">
-                MPC
-              </span>
+              <img className="logo-img" src="/mpc-logo.png" alt="" width={32} height={32} />
             </span>
             <span>
               {RAFFLE_SHORT_NAME}

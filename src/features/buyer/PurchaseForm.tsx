@@ -10,6 +10,7 @@ import { readReceipt } from '../../lib/ocr';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
+import { sendQueuedEmailsNow } from '../../lib/sendEmails';
 
 interface Props {
   settings: RaffleSettings;
@@ -226,6 +227,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
       return;
     }
 
+    sendQueuedEmailsNow();
     const result = data as CreatePurchaseResult | null;
     if (!result || !result.purchase_reference) {
       setServerError('Your purchase could not be confirmed. Please try again.');
@@ -241,7 +243,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
 
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <h2 className="section-title mb-1">Buy your tickets</h2>
+      <h2 className="section-title mb-1">Buy your raffle tickets</h2>
       <p className="small text-secondary mb-4">No account needed. Pay with GCash or Maya, then upload your receipt.</p>
 
       {serverError ? (
@@ -268,7 +270,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           {...register('email')}
         />
         <div id="email-help" className="form-text">
-          Your ticket confirmation is sent to this address.
+          We send your raffle ticket numbers here.
         </div>
         {errors.email ? <div className="invalid-feedback d-block">{errors.email.message}</div> : null}
       </div>
@@ -291,13 +293,13 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
       <div className="form-divider" />
 
       <p className="form-step">
-        <span className="num">2</span>Tickets and payment
+        <span className="num">2</span>Raffle tickets and payment
       </p>
 
       <div className="row g-3 align-items-stretch mb-3">
         <div className="col-12 col-sm-6">
           <label className="form-label small fw-semibold" htmlFor="quantity">
-            Number of tickets
+            Number of raffle tickets
           </label>
           <div className="qty-stepper input-group">
             <button
@@ -330,7 +332,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
             </button>
           </div>
           <div className="form-text">
-            {availability.available} ticket{availability.available === 1 ? '' : 's'} can still be requested.
+            {availability.available} ticket{availability.available === 1 ? '' : 's'} left.
           </div>
           {errors.quantity ? <div className="invalid-feedback d-block">{errors.quantity.message}</div> : null}
         </div>
@@ -400,12 +402,12 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
               <>
                 <div className="fw-semibold text-break">{file.name}</div>
                 <div className="text-secondary">
-                  {formatBytes(file.size)} {'·'} click to choose another file
+                  {formatBytes(file.size)} {'·'} tap to change
                 </div>
               </>
             ) : (
               <>
-                <div className="fw-semibold">Click to choose or drag your screenshot here</div>
+                <div className="fw-semibold">Tap to choose your receipt</div>
                 <div className="text-secondary">JPEG, PNG or WebP. Maximum 5 MB.</div>
               </>
             )}
@@ -422,7 +424,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           <div className="ocr-status" role="status">
             <span className="spinner-border spinner-border-sm" aria-hidden="true" />
             <span>
-              Checking your receipt for the Ref No. and amount{'\u2026'}
+              Reading your receipt{'\u2026'}
               {readProgress > 0 ? ` ${Math.round(readProgress * 100)}%` : ''}
             </span>
           </div>
@@ -446,16 +448,16 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
               <div className="ocr-status bad" role="alert">
                 <span aria-hidden="true">{'\u2715'}</span>
                 <span>
-                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>, which is less than one ticket (
-                  {formatPeso(unitPrice)}). Pay at least one ticket and upload that receipt.
+                  You paid <strong>{formatPeso(receiptAmount)}</strong>. One raffle ticket is {formatPeso(unitPrice)}. Pay at
+                  least that, then upload the new receipt.
                 </span>
               </div>
             ) : balanceDue > 0 ? (
               <div className="ocr-status warn" role="alert">
                 <span aria-hidden="true">!</span>
                 <span>
-                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>, but {quantity} ticket(s) cost{' '}
-                  <strong>{formatPeso(total)}</strong>. You still owe <strong>{formatPeso(balanceDue)}</strong>.
+                  You paid <strong>{formatPeso(receiptAmount)}</strong> of <strong>{formatPeso(total)}</strong>. You
+                  still owe <strong>{formatPeso(balanceDue)}</strong>.
                   {canFixQuantity ? (
                     <>
                       {' '}
@@ -464,14 +466,13 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
                         className="btn btn-sm btn-light ms-1"
                         onClick={() => setValue('quantity', paidQuantity, { shouldValidate: true, shouldDirty: true })}
                       >
-                        Change to {paidQuantity} ticket(s)
+                        Buy {paidQuantity} raffle ticket(s) instead
                       </button>
                     </>
                   ) : null}
                   <span className="d-block mt-1">
-                    {canFixQuantity ? 'Or submit now, ' : 'Submit now, '}then send the remaining{' '}
-                    {formatPeso(balanceDue)} by GCash or Maya and upload that receipt from your status link within{' '}
-                    {topUpHours} hour{topUpHours === 1 ? '' : 's'}.
+                    {canFixQuantity ? 'Or send it now ' : 'Send it now '}and pay the rest within {topUpHours} hour
+                    {topUpHours === 1 ? '' : 's'}.
                   </span>
                 </span>
               </div>
@@ -479,9 +480,8 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
               <div className="ocr-status warn" role="status">
                 <span aria-hidden="true">!</span>
                 <span>
-                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>,{' '}
-                  <strong>{formatPeso(changeDue)}</strong> more than the {formatPeso(total)} total. You can submit.
-                  Contact the SSC staff to get your {formatPeso(changeDue)} change.
+                  You paid <strong>{formatPeso(changeDue)}</strong> extra. You can still send this order. Ask SSC
+                  staff for your change.
                   {canFixQuantity ? (
                     <>
                       {' '}
@@ -490,7 +490,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
                         className="btn btn-sm btn-light ms-1"
                         onClick={() => setValue('quantity', paidQuantity, { shouldValidate: true, shouldDirty: true })}
                       >
-                        Change to {paidQuantity} ticket(s) instead
+                        Buy {paidQuantity} raffle ticket(s) instead
                       </button>
                     </>
                   ) : null}
@@ -500,8 +500,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           </>
         ) : null}
         <div className="form-text">
-          Upload the whole receipt. The reference number and amount must be clearly visible. A receipt that was already used
-          cannot be used again.
+          Show the whole receipt, with the Ref No. and amount clear. Each receipt can be used once.
         </div>
       </div>
 
@@ -518,12 +517,11 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
             }}
           />
           <label className="form-check-label small" htmlFor="shortAck">
-            I will send the remaining <strong>{formatPeso(balanceDue)}</strong> and upload that receipt within{' '}
-            {topUpHours} hour{topUpHours === 1 ? '' : 's'}. I understand that if I do not, this purchase becomes
-            invalid and my email can no longer buy raffle tickets.
+            I will pay the other <strong>{formatPeso(balanceDue)}</strong> within {topUpHours} hour
+            {topUpHours === 1 ? '' : 's'}. If I don&apos;t, this order is invalid and my email is blocked.
           </label>
           {shortAckError ? (
-            <div className="invalid-feedback d-block">Confirm that you will pay the remaining balance.</div>
+            <div className="invalid-feedback d-block">Tick this box to continue.</div>
           ) : null}
         </div>
       ) : null}
@@ -536,8 +534,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           {...register('paymentConfirmed')}
         />
         <label className="form-check-label small" htmlFor="paymentConfirmed">
-          I have paid <strong>{formatPeso(receiptAmount ?? total)}</strong> through {methodName} and uploaded the correct
-          screenshot.
+          I paid <strong>{formatPeso(receiptAmount ?? total)}</strong> with {methodName} and this is my receipt.
         </label>
         {errors.paymentConfirmed ? (
           <div className="invalid-feedback d-block">{errors.paymentConfirmed.message}</div>
@@ -554,9 +551,9 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
         <label className="form-check-label small" htmlFor="termsAccepted">
           I agree to the{' '}
           <Link to="/terms" target="_blank" rel="noopener">
-            terms and conditions
+            terms
           </Link>{' '}
-          and the{' '}
+          and{' '}
           <Link to="/privacy" target="_blank" rel="noopener">
             privacy notice
           </Link>
@@ -571,19 +568,16 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
         {isSubmitting ? (
           <>
             <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
-            Submitting{'…'}
+            Sending{'…'}
           </>
         ) : balanceDue > 0 ? (
-          `Submit and pay the remaining ${formatPeso(balanceDue)} next`
+          `Send order (${formatPeso(balanceDue)} still owed)`
         ) : (
-          `Submit purchase for review · ${formatPeso(total)}`
+          `Send order · ${formatPeso(total)}`
         )}
       </button>
       <p className="small text-secondary mt-3 mb-0 text-center">
-        Your purchase starts as pending. Ticket numbers are given only after a staff member checks your payment.
-      </p>
-      <p className="small text-danger mt-2 mb-0 text-center">
-        Fake or edited receipts are rejected and the email used is banned from the raffle.
+        You get your raffle ticket numbers by email after we check your payment. Fake receipts get your email blocked.
       </p>
     </form>
   );

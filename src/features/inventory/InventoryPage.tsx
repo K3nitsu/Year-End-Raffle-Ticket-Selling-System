@@ -50,7 +50,7 @@ export function InventoryPage() {
     <>
       <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <h1 className="h3 fw-bold mb-1">Ticket inventory</h1>
+          <h1 className="h3 fw-bold mb-1">Raffle tickets</h1>
           <p className="small text-secondary mb-0">Numbers 751 to 875. Reserved tickets have no number until approval.</p>
         </div>
         <button className="btn btn-outline-secondary btn-sm" onClick={() => void load()}>
@@ -90,7 +90,7 @@ export function InventoryPage() {
       <div className="card-clean p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
-            <h2 className="section-title mb-1">All ticket numbers</h2>
+            <h2 className="section-title mb-1">All raffle ticket numbers</h2>
             <div className="ticket-legend small text-secondary d-flex gap-3">
               <span>
                 <span className="swatch" style={{ background: '#0f2a5f' }} />
@@ -140,7 +140,7 @@ export function InventoryPage() {
           <p className="small text-secondary mb-0">No tickets assigned yet.</p>
         ) : (
           <div className="table-responsive">
-            <table className="table table-modern table-sm mb-0">
+            <table className="table table-stack table-modern table-sm mb-0">
               <thead>
                 <tr>
                   <th scope="col">Ticket numbers</th>
@@ -154,10 +154,10 @@ export function InventoryPage() {
               <tbody>
                 {assignments.map((item) => (
                   <tr key={item.reference + item.numbers[0]}>
-                    <td className="fw-semibold small">{formatTicketRanges(item.numbers)}</td>
-                    <td className="small text-end">{item.numbers.length}</td>
-                    <td className="small mono">{item.reference}</td>
-                    <td className="small text-secondary">{formatDateTime(item.assignedAt)}</td>
+                    <td data-label="Tickets" className="fw-semibold small">{formatTicketRanges(item.numbers)}</td>
+                    <td data-label="Count" className="small text-end">{item.numbers.length}</td>
+                    <td data-label="Reference" className="small mono">{item.reference}</td>
+                    <td data-label="Assigned" className="small text-secondary">{formatDateTime(item.assignedAt)}</td>
                   </tr>
                 ))}
               </tbody>

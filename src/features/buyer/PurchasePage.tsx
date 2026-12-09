@@ -78,22 +78,19 @@ export function PurchasePage() {
                   <span className="dot" aria-hidden="true" />
                   {loading ? 'Checking sales' : salesOpen ? 'Sales are open' : 'Sales are closed'}
                 </span>
-                <span className="eyebrow">Ticket numbers 751 to 875</span>
+                <span className="eyebrow">Raffle ticket numbers 751 to 875</span>
               </div>
               <h1>{settings?.raffle_title || RAFFLE_NAME}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||
-                  'One ticket, one chance. Pay with GCash or Maya, upload your proof, and a staff member will verify your purchase.'}
+                  'Win grocery packages or cash prizes this year-end! Each raffle ticket is one chance to win, so more tickets mean more chances. Pay in seconds with GCash or Maya.'}
               </p>
+              {salesOpen ? (
+                <a href="#buy" className="btn btn-warning btn-lg fw-semibold mb-4 px-4">
+                  Buy raffle tickets
+                </a>
+              ) : null}
               <div className="d-flex flex-wrap gap-3 mb-4 hero-stats">
-                <div className="ticket-stub">
-                  <div className="label">Tickets left</div>
-                  <div className="value">{loading ? '\u2014' : (availability?.available ?? 0)}</div>
-                </div>
-                <div className="ticket-stub">
-                  <div className="label">Price per ticket</div>
-                  <div className="value">{formatPeso(settings?.ticket_price ?? 0)}</div>
-                </div>
                 {settings?.draw_at ? (
                   <div className="ticket-stub wide">
                     <div className="label">Draw date</div>
@@ -108,19 +105,17 @@ export function PurchasePage() {
               <div className="hero-panel d-none d-lg-block">
                 <h2 className="h6 fw-bold mb-2 text-white">How it works</h2>
                 <ol className="hero-steps">
-                  <li>Choose how many tickets you want.</li>
-                  <li>Send the exact total to one of the payment accounts on this page.</li>
-                  <li>Upload the screenshot of your receipt.</li>
-                  <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
+                  {HOW_IT_WORKS.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
                 </ol>
               </div>
               <details className="hero-panel d-lg-none">
                 <summary>How it works</summary>
                 <ol className="hero-steps">
-                  <li>Choose how many tickets you want.</li>
-                  <li>Send the exact total to one of the payment accounts on this page.</li>
-                  <li>Upload the screenshot of your receipt.</li>
-                  <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
+                  {HOW_IT_WORKS.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
                 </ol>
               </details>
             </div>
@@ -139,33 +134,28 @@ export function PurchasePage() {
             </p>
             <p className="small text-secondary mb-0">
               After that, reload this page. Then set the GCash number and QR, price, terms and draw date in{' '}
-              <strong>Raffle settings</strong> and open ticket sales.
+              <strong>Raffle settings</strong> and open raffle ticket sales.
             </p>
           </div>
         ) : null}
         {error && !needsSetup ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
         {!needsSetup ? <OfficialAnnouncementCard className="mb-4" /> : null}
         {loading ? (
-          <Loading label="Loading raffle details..." />
+          <Loading label="Loading..." />
         ) : needsSetup ? null : (
           <div className="row g-4">
             <div className="col-lg-5">
               <div className="card-clean p-4 mb-4">
                 <h2 className="section-title mb-1">Pay with GCash or Maya</h2>
-                <p className="small text-secondary mb-3">
-                  Scan the QR with the GCash or Maya app. Both apps can pay this QR.
-                </p>
-                <p className="small text-secondary mb-3">
-                  Payments are checked by a person. The website does not confirm payment automatically.
-                </p>
+                <p className="small text-secondary mb-3">Scan this QR with GCash or Maya, or send to the number below.</p>
                 {!account ? (
-                  <p className="small text-secondary">No payment account has been set yet.</p>
+                  <p className="small text-secondary">Payment details are not ready yet.</p>
                 ) : qrUrl ? (
                   <div className="qr-frame mb-3">
                     <img src={qrUrl} alt="GCash and Maya payment QR code" />
                   </div>
                 ) : (
-                  <p className="small text-secondary">No QR image has been set yet.</p>
+                  <p className="small text-secondary">QR code is not ready yet.</p>
                 )}
                 <div className="mb-3">
                   <div className="copy-row">
@@ -185,7 +175,7 @@ export function PurchasePage() {
                   </div>
                   <div className="copy-row">
                     <div>
-                      <div className="small text-secondary">Price per ticket</div>
+                      <div className="small text-secondary">Price per raffle ticket</div>
                       <div className="fw-semibold">{formatPeso(settings?.ticket_price ?? 0)}</div>
                     </div>
                   </div>
@@ -195,9 +185,6 @@ export function PurchasePage() {
                     {settings.payment_instructions}
                   </p>
                 ) : null}
-                <p className="small text-secondary mb-0">
-                  Uploaded screenshots are <strong>for manual verification</strong> by a staff member.
-                </p>
               </div>
 
               <div className="d-none d-lg-block">{raffleDetails}</div>
@@ -205,13 +192,12 @@ export function PurchasePage() {
 
             <div className="col-lg-7" id="buy">
               {!settings ? (
-                <EmptyState title="Raffle settings are not ready" hint="The organizers have not published the details yet." />
+                <EmptyState title="Not ready yet" hint="Check back soon." />
               ) : !salesOpen ? (
                 <div className="card-clean p-4">
-                  <h2 className="section-title mb-2">Ticket sales are closed</h2>
+                  <h2 className="section-title mb-2">Sales are closed</h2>
                   <p className="small text-secondary mb-0">
-                    New purchases are not accepted now. If you already submitted a purchase, you can{' '}
-                    <Link to="/status">check your purchase status</Link>.
+                    Already bought? <Link to="/status">Check your order</Link>.
                   </p>
                 </div>
               ) : availability && availability.available > 0 ? (
@@ -226,9 +212,9 @@ export function PurchasePage() {
                 />
               ) : (
                 <div className="card-clean p-4">
-                  <h2 className="section-title mb-2">No tickets can be requested right now</h2>
+                  <h2 className="section-title mb-2">No raffle tickets left right now</h2>
                   <p className="small text-secondary mb-0">
-                    All ticket numbers are sold or reserved for purchases under review. Check again later.
+                    Some may free up if unpaid orders expire. Check again later.
                   </p>
                 </div>
               )}
@@ -241,6 +227,13 @@ export function PurchasePage() {
     </>
   );
 }
+
+const HOW_IT_WORKS = [
+  'Pick how many raffle tickets.',
+  'Pay the total with GCash or Maya.',
+  'Upload your receipt.',
+  'Get your ticket numbers by email once we check it.',
+];
 
 function salesOpenFlag(availability: { sales_status: string; available: number } | null): boolean {
   return !!availability && availability.sales_status === 'OPEN' && availability.available > 0;
@@ -259,8 +252,8 @@ function MobileBuyBar({ price }: { price: number }) {
   return (
     <div className={`mobile-cta d-lg-none ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden}>
       <div className="small">
-        <div className="fw-bold">{formatPeso(price)} per ticket</div>
-        <div className="text-secondary">Pay by GCash or Maya, get numbers by email</div>
+        <div className="fw-bold">{formatPeso(price)} per raffle ticket</div>
+        <div className="text-secondary">GCash or Maya</div>
       </div>
       <a
         href="#buy"
@@ -271,7 +264,7 @@ function MobileBuyBar({ price }: { price: number }) {
           document.getElementById('buy')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }}
       >
-        Buy tickets
+        Buy raffle tickets
       </a>
     </div>
   );
