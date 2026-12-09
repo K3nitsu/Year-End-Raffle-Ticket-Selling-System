@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createPurchaseSchema, normalizePurchasePayload, type PurchaseFormValues } from '../../lib/validation';
 import { computeTotal, formatPeso } from '../../lib/pricing';
-import { safeProofPath, validateProofFile } from '../../lib/files';
+import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
 
@@ -88,17 +88,24 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       setFileError(problem);
       return;
     }
+    const realType = await sniffImageType(file);
+    if (!realType) {
+      setFileError('This file is not a real JPEG, PNG or WebP image. Upload the screenshot itself.');
+      return;
+    }
     setFileError(null);
 
     const payload = normalizePurchasePayload(values);
-    const path = safeProofPath(file, crypto.randomUUID());
+    const path = safeProofPath({ name: file.name, size: file.size, type: realType }, crypto.randomUUID());
 
     const { error: uploadError } = await supabase.storage
       .from(PROOF_BUCKET)
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, file, { contentType: realType, upsert: false });
 
     if (uploadError) {
-      setServerError('The screenshot could not be uploaded. Check your connection and try again.');
+      setServerError(
+        'The screenshot could not be uploaded. Check your connection, wait a minute and try again.',
+      );
       return;
     }
 

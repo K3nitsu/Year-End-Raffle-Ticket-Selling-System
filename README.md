@@ -224,7 +224,37 @@ without that variable, so a normal test run never sends real email.
 
 ---
 
-## 10. Known limitations
+## 10. Security
+
+What the code enforces:
+
+- Row Level Security on every table. Buyers have no direct table access; they
+  only call `create_purchase`, `get_purchase_status` and
+  `get_public_availability`. Staff functions check the caller's role inside
+  the database.
+- A purchase must reference a screenshot that was really uploaded, and one
+  screenshot can back only one purchase.
+- Limits on the public form: 3 pending purchases per email, 10 submissions per
+  network every 10 minutes (only a hash of the IP is stored), 150 screenshot
+  uploads per 10 minutes overall.
+- Screenshots are checked by their file header, not only the file name, and
+  stay in a private bucket. View-only staff can open them only when the Super
+  Admin allows it.
+- Security headers on Vercel: Content-Security-Policy, HSTS,
+  X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy.
+- `supabase/tests/security_smoke.sql` checks these rules.
+
+Settings to set in the Supabase dashboard (the code cannot do this):
+
+- Authentication > Providers > Email (or Sign In / Up): turn off
+  "Allow new users to sign up". Staff are invited by the Super Admin, so
+  public sign-up is not needed.
+- Authentication > URL Configuration: set the Site URL to the live site.
+- Use a strong, unique password and turn on two-factor sign-in for the
+  Supabase, Vercel, GitHub and Brevo accounts.
+- Never put the service role key in a `VITE_` variable or in the repo.
+
+## 11. Known limitations
 
 - **GCash is manual.** The screenshot is evidence for a human. The system does not
   confirm that money arrived and does not issue automatic refunds. Rejected
