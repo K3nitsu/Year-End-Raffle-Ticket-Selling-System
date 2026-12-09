@@ -1265,9 +1265,10 @@ section.public-hero::before {
 }
 
 /* ---------------------------------------------------------------------------
-   Motion: short, soft, and off for people who ask for reduced motion.
-   fill-mode "backwards" leaves no transform behind after the animation, so
-   fixed dialogs inside cards still position correctly.
+   Motion: short and soft. Only opacity and transform are animated (the phone's
+   GPU handles those without repainting), nothing loops, and everything is off
+   for people who ask for reduced motion. fill-mode "backwards" leaves no
+   transform behind, so fixed dialogs inside cards still position correctly.
    --------------------------------------------------------------------------- */
 html {
   scroll-behavior: smooth;
@@ -1276,11 +1277,11 @@ html {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1293,85 +1294,68 @@ html {
   }
 }
 
-@keyframes slow-zoom {
+@keyframes photo-in {
   from {
-    transform: scale(1.08);
+    opacity: 0;
   }
   to {
-    transform: scale(1);
+    opacity: 0.16;
   }
 }
 
-@keyframes soft-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 193, 7, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(255, 193, 7, 0.18);
-  }
+/* Campus photo: fades in once, no zoom (zooming a full-width photo looked like a stretch and stuttered on phones). */
+section.public-hero::before {
+  animation: photo-in 1.2s ease-out backwards;
 }
 
-/* Buy page hero: title, text and button come in one after another. */
-section.public-hero .col-lg-7 > * {
-  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+/* Hero text, then button, then the side panel. */
+section.public-hero .col-lg-7 > *,
+section.public-hero .col-lg-5 > * {
+  animation: fade-up 0.5s ease-out backwards;
 }
 section.public-hero .col-lg-7 > *:nth-child(2) {
-  animation-delay: 0.08s;
+  animation-delay: 0.06s;
 }
 section.public-hero .col-lg-7 > *:nth-child(3) {
-  animation-delay: 0.16s;
+  animation-delay: 0.12s;
 }
-section.public-hero .col-lg-7 > *:nth-child(4) {
-  animation-delay: 0.24s;
-}
+section.public-hero .col-lg-7 > *:nth-child(4),
 section.public-hero .col-lg-5 > * {
-  animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards;
-}
-section.public-hero::before {
-  animation: slow-zoom 16s ease-out backwards;
-}
-section.public-hero .btn-warning {
-  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.16s backwards, soft-glow 2.8s ease-in-out 1.2s infinite;
+  animation-delay: 0.18s;
 }
 
-/* Cards and pages ease in when a page opens. */
+/* Page content eases in when a page opens: opacity only, so nothing shifts. */
 .card-clean,
 .decision-card,
 .admin-main > * {
-  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-.row > [class*='col'] + [class*='col'] .card-clean {
-  animation-delay: 0.06s;
+  animation: fade-in 0.35s ease-out backwards;
 }
 .alert,
 .ocr-status,
-.topup-card,
-.inline-alert {
-  animation: fade-in 0.3s ease backwards;
+.topup-card {
+  animation: fade-in 0.25s ease-out backwards;
 }
 
-/* Buttons and links respond to touch and hover. */
+/* Buttons respond to hover and tap. */
 .btn {
-  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
-    color 0.2s ease;
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out, border-color 0.15s ease-out,
+    color 0.15s ease-out;
 }
-.btn:not(:disabled):hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    transform: translate3d(0, -1px, 0);
+  }
 }
 .btn:not(:disabled):active {
-  transform: translateY(0) scale(0.98);
-}
-.card-clean {
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  transform: scale(0.98);
 }
 .admin-nav a,
 .admin-links a {
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.15s ease-out, color 0.15s ease-out;
 }
 .form-control,
 .form-select {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
