@@ -9,6 +9,7 @@ import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
+import { formatGcashReference } from '../../lib/gcashReference';
 import type { Purchase } from '../../types';
 
 export function PurchaseDetailPage() {
@@ -225,7 +226,7 @@ export function PurchaseDetailPage() {
       ) : null}
       {duplicateReference ? (
         <InlineAlert tone="warning">
-          Another purchase has the same last 4 digits of the GCash reference. Check the GCash history to make sure it is not the same payment used twice.
+          This GCash Ref No. also appears on another purchase. Check for a reused receipt before approving.
         </InlineAlert>
       ) : null}
 
@@ -242,8 +243,19 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
               <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
               <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
-              <dt className="col-5 text-secondary fw-normal">GCash ref. (last 4)</dt>
-              <dd className="col-7 fw-semibold">{purchase.gcash_reference ?? 'Not supplied'}</dd>
+              <dt className="col-5 text-secondary fw-normal">GCash Ref No.</dt>
+              <dd className="col-7 fw-semibold">
+                {purchase.gcash_reference ? (
+                  <>
+                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
+                    <div className="small text-secondary fw-normal">
+                      Read automatically from the screenshot. Check that it matches the receipt and your GCash history.
+                    </div>
+                  </>
+                ) : (
+                  'Not supplied'
+                )}
+              </dd>
               <dt className="col-5 text-secondary fw-normal">Payment status</dt>
               <dd className="col-7 fw-semibold">
                 {purchase.status === 'PENDING'
@@ -296,8 +308,8 @@ export function PurchaseDetailPage() {
                 {purchase.quantity} {'\u00d7'} {formatPeso(purchase.unit_price)}
                 {purchase.gcash_reference ? (
                   <>
-                    {' \u00b7 Ref. ending '}
-                    <span className="mono">{purchase.gcash_reference}</span>
+                    {' \u00b7 Ref No. '}
+                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
                   </>
                 ) : null}
               </div>

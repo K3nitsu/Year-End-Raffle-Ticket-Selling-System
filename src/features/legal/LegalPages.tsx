@@ -58,7 +58,7 @@ export function PrivacyPage() {
       <ul>
         <li>Your full name and email address.</li>
         <li>How many tickets you request and the ticket numbers you receive.</li>
-        <li>The last 4 digits of your GCash reference number.</li>
+        <li>The GCash reference number (Ref No.) on your receipt, which the website reads from your screenshot.</li>
         <li>
           The screenshot of your GCash receipt. It may show your GCash name, part of your mobile number, the amount
           and the date.
@@ -133,6 +133,10 @@ export function TermsPage() {
         <li>Each ticket costs {price}.</li>
         <li>Pay only through GCash, to the number and account name shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
+        <li>
+          The screenshot must show the whole receipt with the GCash Ref No. clearly visible. A receipt whose Ref No. is
+          missing, cropped or unreadable is not accepted, and each receipt can be used for only one purchase.
+        </li>
         <li>Payments sent to any other number or account are not our responsibility.</li>
       </ul>
 

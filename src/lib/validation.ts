@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Last 4 digits of the GCash reference number. */
-export const GCASH_REFERENCE_PATTERN = /^[0-9]{4}$/;
+export { GCASH_REFERENCE_PATTERN } from './gcashReference';
 
 const basePurchaseSchema = z.object({
   email: z
@@ -21,10 +20,6 @@ const basePurchaseSchema = z.object({
     .int('Enter a whole number of tickets')
     .min(1, 'Buy at least 1 ticket')
     .max(125, 'You cannot request more than 125 tickets'),
-  gcashReference: z
-    .string({ required_error: 'Enter the last 4 digits of your GCash reference number' })
-    .trim()
-    .regex(GCASH_REFERENCE_PATTERN, 'Enter the last 4 digits of your GCash reference number'),
   paymentConfirmed: z.boolean().refine((value) => value === true, {
     message: 'Confirm that you have paid through GCash',
   }),
@@ -85,6 +80,5 @@ export function normalizePurchasePayload(values: PurchaseFormValues) {
     email: values.email.trim().toLowerCase(),
     fullName: values.fullName.trim(),
     quantity: values.quantity,
-    gcashReference: values.gcashReference.trim(),
   };
 }

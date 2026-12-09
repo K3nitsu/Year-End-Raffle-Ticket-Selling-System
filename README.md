@@ -237,6 +237,15 @@ What the code enforces:
 - Limits on the public form: 3 pending purchases per email, 10 submissions per
   network every 10 minutes (only a hash of the IP is stored), 150 screenshot
   uploads per 10 minutes overall.
+- The GCash Ref No. is read from the screenshot with OCR (tesseract.js) in the
+  buyer's browser; buyers do not type it. A screenshot whose Ref No. is
+  missing, cropped or unreadable cannot be submitted, and the database refuses
+  a Ref No. already used by a pending or approved purchase, or by a purchase
+  rejected as a fake payment. The OCR files are copied to `public/ocr` by
+  `scripts/copy-ocr-assets.mjs` before `dev` and `build`, so nothing loads from
+  a CDN. OCR runs in the browser, so a technical attacker could send a made-up
+  number: staff must still compare the Ref No. with the screenshot and the
+  GCash history before approving.
 - Screenshots are checked by their file header, not only the file name, and
   stay in a private bucket. View-only staff can open them only when the Super
   Admin allows it.

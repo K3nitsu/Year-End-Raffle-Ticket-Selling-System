@@ -1073,8 +1073,19 @@ details.hero-panel[open] summary {
   }
 }
 
-.ref-last4 {
-  max-width: 10rem;
-  font-family: var(--bs-font-monospace);
-  letter-spacing: 0.3em;
+
+.ocr-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  background: #eef2ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+}
+.ocr-status.ok {
+  background: #ecfdf3;
+  color: #065f46;
 }

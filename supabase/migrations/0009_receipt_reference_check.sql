@@ -1,15 +1,37 @@
--- 0009_gcash_last4_required.sql
--- Buyers now enter only the last 4 digits of their GCash reference number,
--- and it is required. Older purchases keep the full reference they entered.
--- The old 7-argument create_purchase wrapper calls this function, so it
--- follows the same rule.
+-- 0009_receipt_reference_check.sql
+-- Every purchase must carry the GCash reference number ("Ref No.") read from
+-- the uploaded receipt, and one reference can back only one purchase.
+--  * The website reads the Ref No. from the screenshot with OCR in the
+--    buyer's browser and sends it; buyers no longer type it.
+--  * create_purchase() refuses a missing or malformed reference (10 to 13
+--    digits) and a reference already used by a pending or approved purchase,
+--    or by a purchase rejected as a fake payment.
+--  * A purchase that was rejected for another reason (for example it expired
+--    before review) does not block the same receipt from being used again.
+-- Staff still compare the reference with the screenshot and the GCash
+-- history before approving.
 
--- Allow 4-digit values alongside older full references.
 alter table public.purchases drop constraint if exists purchases_gcash_reference_format;
 alter table public.purchases add constraint purchases_gcash_reference_format
   check (gcash_reference is null or gcash_reference ~ '^[A-Z0-9-]{4,32}$');
 
 create index if not exists purchases_gcash_reference_idx on public.purchases (gcash_reference);
+
+-- Belt and braces against two submissions racing with the same receipt.
+do $$
+begin
+  if exists (
+    select 1 from public.purchases
+    where gcash_reference is not null and status <> 'REJECTED'
+    group by gcash_reference having count(*) > 1
+  ) then
+    raise notice 'Some open purchases share a GCash reference; unique index not created.';
+  else
+    create unique index if not exists purchases_open_gcash_reference_key
+      on public.purchases (gcash_reference)
+      where gcash_reference is not null and status <> 'REJECTED';
+  end if;
+end $$;
 
 create or replace function public.create_purchase(
   p_email text,
@@ -30,7 +52,7 @@ declare
   v_name text := btrim(coalesce(p_full_name, ''));
   v_key text := nullif(btrim(coalesce(p_idempotency_key, '')), '');
   v_ip_hash text := public.fn_client_ip_hash();
-  v_gcash_last4 text := btrim(coalesce(p_gcash_reference, ''));
+  v_gcash_ref text := regexp_replace(coalesce(p_gcash_reference, ''), '[\s-]', '', 'g');
   v_reference text;
   v_total numeric(10, 2);
   v_token text;
@@ -71,8 +93,9 @@ begin
     raise exception 'Upload a valid payment screenshot.' using errcode = '22023';
   end if;
 
-  if v_gcash_last4 !~ '^[0-9]{4}$' then
-    raise exception 'Enter the last 4 digits of your GCash reference number.' using errcode = '22023';
+  if v_gcash_ref !~ '^[0-9]{10,13}$' then
+    raise exception 'We could not read the GCash Ref No. in your receipt. Upload the full screenshot with the Ref No. clearly visible.'
+      using errcode = '22023';
   end if;
 
   if v_key is not null and char_length(v_key) > 100 then
@@ -99,6 +122,18 @@ begin
     where o.bucket_id = 'payment-proofs' and o.name = p_payment_proof_path
   ) then
     raise exception 'Upload a valid payment screenshot.' using errcode = '22023';
+  end if;
+
+  -- The same GCash receipt cannot be used twice.
+  if exists (
+    select 1 from public.purchases p
+    where p.gcash_reference = v_gcash_ref
+      and (
+        p.status <> 'REJECTED'
+        or exists (select 1 from public.banned_buyers b where b.purchase_id = p.id)
+      )
+  ) then
+    raise exception 'This GCash receipt (Ref No.) was already used for another purchase.' using errcode = 'P0001';
   end if;
 
   if exists (select 1 from public.purchases where payment_proof_path = p_payment_proof_path) then
@@ -150,7 +185,7 @@ begin
   ) values (
     v_reference, v_email, v_email, v_name,
     null, null, p_quantity, v_settings.ticket_price, v_total,
-    v_gcash_last4,
+    v_gcash_ref,
     'PENDING', p_payment_proof_path,
     encode(digest(v_token, 'sha256'), 'hex'),
     now() + make_interval(hours => v_settings.reservation_hours),
