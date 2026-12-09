@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import {
+  allTicketNumbers,
+  availableNumbers,
+  isValidTicketNumber,
+  pickTicketNumbers,
+  reconcileInventory,
+} from './tickets';
+
+describe('ticket inventory', () => {
+  it('has exactly 125 valid numbers from 751 to 875', () => {
+    const numbers = allTicketNumbers();
+    expect(numbers).toHaveLength(125);
+    expect(numbers[0]).toBe(751);
+    expect(numbers[124]).toBe(875);
+  });
+
+  it('rejects numbers outside 751-875', () => {
+    expect(isValidTicketNumber(750)).toBe(false);
+    expect(isValidTicketNumber(876)).toBe(false);
+    expect(isValidTicketNumber(751)).toBe(true);
+    expect(isValidTicketNumber(875)).toBe(true);
+    expect(isValidTicketNumber(751.5)).toBe(false);
+  });
+
+  it('allocates the lowest available numbers in ascending order', () => {
+    expect(pickTicketNumbers([], 3)).toEqual([751, 752, 753]);
+    expect(pickTicketNumbers([751, 752], 2)).toEqual([753, 754]);
+    expect(pickTicketNumbers([751, 753], 2)).toEqual([752, 754]);
+  });
+
+  it('allocates exactly the requested quantity with no duplicates', () => {
+    const assigned = pickTicketNumbers([755], 10);
+    expect(assigned).toHaveLength(10);
+    expect(new Set(assigned).size).toBe(10);
+  });
+
+  it('fails instead of allocating beyond the capacity', () => {
+    expect(() => pickTicketNumbers([], 126)).toThrow('Not enough tickets remain');
+    expect(pickTicketNumbers([], 125)).toHaveLength(125);
+  });
+
+  it('rejects a non-positive quantity', () => {
+    expect(() => pickTicketNumbers([], 0)).toThrow();
+    expect(() => pickTicketNumbers([], 1.2)).toThrow();
+  });
+
+  it('lists the free numbers and never repeats an assigned number', () => {
+    const free = availableNumbers([751, 875]);
+    expect(free).toHaveLength(123);
+    expect(free).not.toContain(751);
+    expect(free).not.toContain(875);
+  });
+
+  it('reconciles capacity as available + reserved + sold', () => {
+    const summary = reconcileInventory([751, 752, 753], 4);
+    expect(summary).toEqual({ capacity: 125, sold: 3, reserved: 4, available: 118 });
+  });
+
+  it('detects an overbooked inventory', () => {
+    expect(() => reconcileInventory([], 126)).toThrow('overbooked');
+  });
+});
