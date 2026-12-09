@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { STATUS_LABELS } from '../lib/constants';
+import { OFFICIAL_ANNOUNCEMENT, STATUS_LABELS } from '../lib/constants';
 import type { PurchaseStatus } from '../lib/constants';
 
 export function StatusBadge({ status }: { status: PurchaseStatus }) {
@@ -225,5 +225,36 @@ export function TicketChips({ numbers }: { numbers: number[] }) {
         </span>
       ))}
     </div>
+  );
+}
+
+/** Links buyers to the organizers' public announcement so they can check the raffle is real. */
+export function OfficialAnnouncementCard({ className = '' }: { className?: string }) {
+  if (!OFFICIAL_ANNOUNCEMENT.url) return null;
+  return (
+    <aside className={`card-clean p-4 official-card ${className}`} aria-labelledby="official-title">
+      <span className="badge-icon" aria-hidden="true">
+        {'\u2713'}
+      </span>
+      <div className="flex-grow-1">
+        <p className="small text-uppercase text-secondary fw-semibold mb-1">Official announcement</p>
+        <h2 id="official-title" className="h6 fw-bold mb-1">
+          {OFFICIAL_ANNOUNCEMENT.title}
+        </h2>
+        <p className="small text-secondary mb-3">
+          Posted by <strong>{OFFICIAL_ANNOUNCEMENT.publisher}</strong> on its Facebook page,{' '}
+          {OFFICIAL_ANNOUNCEMENT.postedOn}. You can also buy tickets in person at the{' '}
+          {OFFICIAL_ANNOUNCEMENT.inPerson}.
+        </p>
+        <a
+          className="btn btn-sm btn-outline-primary"
+          href={OFFICIAL_ANNOUNCEMENT.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View the announcement on Facebook {'\u2197'}
+        </a>
+      </div>
+    </aside>
   );
 }

@@ -799,3 +799,23 @@ span.mono {
     display: none;
   }
 }
+
+.official-card {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  border-left: 4px solid #1877f2;
+}
+
+.official-card .badge-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #e7f0fe;
+  color: #1877f2;
+  font-size: 1.3rem;
+  font-weight: 900;
+  flex: 0 0 auto;
+}

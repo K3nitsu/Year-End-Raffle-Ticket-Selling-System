@@ -4,7 +4,7 @@ import { PurchaseForm } from './PurchaseForm';
 import { formatPeso } from '../../lib/pricing';
 import { formatDateTime } from '../../lib/format';
 import { publicAssetUrl } from '../../lib/supabase';
-import { CapacityBar, CopyButton, EmptyState, InlineAlert, Loading } from '../../components/UI';
+import { CapacityBar, CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
 
 export function PurchasePage() {
@@ -105,6 +105,7 @@ export function PurchasePage() {
           </div>
         ) : null}
         {error && !needsSetup ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
+        {!needsSetup ? <OfficialAnnouncementCard className="mb-4" /> : null}
         {loading ? (
           <Loading label="Loading raffle details..." />
         ) : needsSetup ? null : (

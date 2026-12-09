@@ -27,3 +27,18 @@ export const STATUS_LABELS: Record<PurchaseStatus, string> = {
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
 };
+
+/**
+ * Public announcement of the raffle by the organizing student council. Shown on
+ * the buyer page so buyers can check that the raffle is real. Override with
+ * VITE_OFFICIAL_POST_URL, or set it to an empty string to hide the card.
+ */
+export const OFFICIAL_ANNOUNCEMENT = {
+  url:
+    (import.meta.env?.VITE_OFFICIAL_POST_URL as string | undefined) ??
+    'https://www.facebook.com/story.php?story_fbid=122188648334806193&id=61574185812919',
+  publisher: 'MPC - Supreme Student Council',
+  title: 'Raffle tickets for the MPC Year-End Convocation 2026 are now officially available',
+  postedOn: 'December 9, 2026',
+  inPerson: 'SSC Office, Graduate School Building, Room GE 102',
+};
