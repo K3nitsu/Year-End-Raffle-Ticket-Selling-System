@@ -73,13 +73,6 @@ export function PurchasePage() {
         <div className="container py-4 py-lg-5">
           <div className="row g-4 align-items-center">
             <div className="col-lg-7">
-              <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <span className="sales-pill" data-status={availability?.sales_status ?? 'DRAFT'}>
-                  <span className="dot" aria-hidden="true" />
-                  {loading ? 'Checking sales' : salesOpen ? 'Sales are open' : 'Sales are closed'}
-                </span>
-                <span className="eyebrow">Raffle ticket numbers 751 to 875</span>
-              </div>
               <h1>{settings?.raffle_title || RAFFLE_NAME}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||

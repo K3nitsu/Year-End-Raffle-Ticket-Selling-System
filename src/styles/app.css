@@ -1263,3 +1263,125 @@ section.public-hero::before {
   opacity: 0.16;
   pointer-events: none;
 }
+
+/* ---------------------------------------------------------------------------
+   Motion: short, soft, and off for people who ask for reduced motion.
+   fill-mode "backwards" leaves no transform behind after the animation, so
+   fixed dialogs inside cards still position correctly.
+   --------------------------------------------------------------------------- */
+html {
+  scroll-behavior: smooth;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slow-zoom {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes soft-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 193, 7, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(255, 193, 7, 0.18);
+  }
+}
+
+/* Buy page hero: title, text and button come in one after another. */
+section.public-hero .col-lg-7 > * {
+  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+section.public-hero .col-lg-7 > *:nth-child(2) {
+  animation-delay: 0.08s;
+}
+section.public-hero .col-lg-7 > *:nth-child(3) {
+  animation-delay: 0.16s;
+}
+section.public-hero .col-lg-7 > *:nth-child(4) {
+  animation-delay: 0.24s;
+}
+section.public-hero .col-lg-5 > * {
+  animation: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards;
+}
+section.public-hero::before {
+  animation: slow-zoom 16s ease-out backwards;
+}
+section.public-hero .btn-warning {
+  animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.16s backwards, soft-glow 2.8s ease-in-out 1.2s infinite;
+}
+
+/* Cards and pages ease in when a page opens. */
+.card-clean,
+.decision-card,
+.admin-main > * {
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.row > [class*='col'] + [class*='col'] .card-clean {
+  animation-delay: 0.06s;
+}
+.alert,
+.ocr-status,
+.topup-card,
+.inline-alert {
+  animation: fade-in 0.3s ease backwards;
+}
+
+/* Buttons and links respond to touch and hover. */
+.btn {
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease,
+    color 0.2s ease;
+}
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+.btn:not(:disabled):active {
+  transform: translateY(0) scale(0.98);
+}
+.card-clean {
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.admin-nav a,
+.admin-links a {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.form-control,
+.form-select {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
