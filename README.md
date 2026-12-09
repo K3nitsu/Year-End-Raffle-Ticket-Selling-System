@@ -239,3 +239,4 @@ without that variable, so a normal test run never sends real email.
   deployment).
 - CSV export is capped at 1000 rows per export. Use filters for larger sets.
 - `VIEW_ONLY_ADMIN` proof access is off by default and controlled by a setting.
+- Vercel deploys a commit only when its author is the owner of the project. Set your Git email to your GitHub email before you push.
