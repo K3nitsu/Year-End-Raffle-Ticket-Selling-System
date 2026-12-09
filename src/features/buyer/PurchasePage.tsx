@@ -1,14 +1,14 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePublicRaffle } from './usePublicRaffle';
 import { PurchaseForm } from './PurchaseForm';
 import { formatPeso } from '../../lib/pricing';
 import { formatDateTime } from '../../lib/format';
 import { publicAssetUrl } from '../../lib/supabase';
-import { EmptyState, InlineAlert, Loading } from '../../components/UI';
+import { CapacityBar, CopyButton, EmptyState, InlineAlert, Loading } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
 
 export function PurchasePage() {
-  const { settings, availability, loading, error, needsSetup } = usePublicRaffle();
+  const { settings, availability, loading, error, needsSetup, reload } = usePublicRaffle();
   const navigate = useNavigate();
 
   const handleSubmitted = (result: CreatePurchaseResult) => {
@@ -33,38 +33,55 @@ export function PurchasePage() {
         <div className="container py-4 py-lg-5">
           <div className="row g-4 align-items-center">
             <div className="col-lg-7">
-              <p className="eyebrow mb-2">BSCpE &bull; Ticket numbers 751 to 875</p>
+              <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span className="sales-pill" data-status={availability?.sales_status ?? 'DRAFT'}>
+                  <span className="dot" aria-hidden="true" />
+                  {loading ? 'Checking sales' : salesOpen ? 'Sales are open' : 'Sales are closed'}
+                </span>
+                <span className="eyebrow">Ticket numbers 751 to 875</span>
+              </div>
               <h1>{settings?.raffle_title || 'BSCpE Year-End Raffle'}</h1>
-              <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '46ch' }}>
+              <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||
                   'One ticket, one chance. Pay through GCash, upload your proof, and a staff member will verify your purchase.'}
               </p>
-              <div className="d-flex flex-wrap gap-3">
+              <div className="d-flex flex-wrap gap-3 mb-4">
                 <div className="ticket-stub">
-                  <div className="label">Tickets left to request</div>
+                  <div className="label">Tickets left</div>
                   <div className="value">{loading ? '\u2014' : (availability?.available ?? 0)}</div>
                 </div>
                 <div className="ticket-stub">
                   <div className="label">Price per ticket</div>
                   <div className="value">{formatPeso(settings?.ticket_price ?? 0)}</div>
                 </div>
-                <div className="ticket-stub">
-                  <div className="label">Approved tickets</div>
-                  <div className="value">{loading ? '\u2014' : (availability?.sold ?? 0)} / 125</div>
-                </div>
+                {settings?.draw_at ? (
+                  <div className="ticket-stub">
+                    <div className="label">Draw date</div>
+                    <div className="value" style={{ fontSize: '1.05rem', paddingTop: '0.4rem' }}>
+                      {formatDateTime(settings.draw_at)}
+                    </div>
+                  </div>
+                ) : null}
               </div>
-              {settings?.draw_at ? (
-                <p className="small text-white-50 mt-3 mb-0">Draw date and time: {formatDateTime(settings.draw_at)}</p>
+              {availability ? (
+                <div style={{ maxWidth: 560 }}>
+                  <CapacityBar
+                    dark
+                    sold={availability.sold}
+                    reserved={availability.reserved}
+                    capacity={availability.capacity}
+                  />
+                </div>
               ) : null}
             </div>
             <div className="col-lg-5">
-              <div className="bg-white text-dark rounded-4 p-3 p-lg-4">
-                <h2 className="h6 fw-bold mb-2">How it works</h2>
-                <ol className="small ps-3 mb-0">
-                  <li className="mb-2">Choose how many tickets you want.</li>
-                  <li className="mb-2">Send the exact total with GCash to the number below.</li>
-                  <li className="mb-2">Upload the screenshot of your GCash receipt.</li>
-                  <li>Wait for staff approval. Your ticket numbers come by email after approval.</li>
+              <div className="hero-panel">
+                <h2 className="h6 fw-bold mb-2 text-white">How it works</h2>
+                <ol className="hero-steps">
+                  <li>Choose how many tickets you want.</li>
+                  <li>Send the exact total with GCash to the number on this page.</li>
+                  <li>Upload the screenshot of your GCash receipt.</li>
+                  <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
                 </ol>
               </div>
             </div>
@@ -105,21 +122,36 @@ export function PurchasePage() {
                 ) : (
                   <p className="small text-secondary">No GCash QR image has been set yet.</p>
                 )}
-                <dl className="row small mb-3">
-                  <dt className="col-5 text-secondary fw-normal">GCash number</dt>
-                  <dd className="col-7 fw-semibold">{settings?.gcash_number || 'Not set'}</dd>
-                  <dt className="col-5 text-secondary fw-normal">Account name</dt>
-                  <dd className="col-7 fw-semibold">{settings?.gcash_account_name || 'Not set'}</dd>
-                  <dt className="col-5 text-secondary fw-normal">Price per ticket</dt>
-                  <dd className="col-7 fw-semibold">{formatPeso(settings?.ticket_price ?? 0)}</dd>
-                </dl>
+                <div className="mb-3">
+                  <div className="copy-row">
+                    <div>
+                      <div className="small text-secondary">GCash number</div>
+                      <div className="fw-bold fs-5 mono">{settings?.gcash_number || 'Not set'}</div>
+                    </div>
+                    {settings?.gcash_number ? (
+                      <CopyButton text={settings.gcash_number.replace(/\s+/g, '')} label="Copy number" />
+                    ) : null}
+                  </div>
+                  <div className="copy-row">
+                    <div>
+                      <div className="small text-secondary">Account name</div>
+                      <div className="fw-semibold">{settings?.gcash_account_name || 'Not set'}</div>
+                    </div>
+                  </div>
+                  <div className="copy-row">
+                    <div>
+                      <div className="small text-secondary">Price per ticket</div>
+                      <div className="fw-semibold">{formatPeso(settings?.ticket_price ?? 0)}</div>
+                    </div>
+                  </div>
+                </div>
                 {settings?.payment_instructions ? (
                   <p className="small mb-3" style={{ whiteSpace: 'pre-line' }}>
                     {settings.payment_instructions}
                   </p>
                 ) : null}
                 <p className="small text-secondary mb-0">
-                  Status of an uploaded screenshot: <strong>for manual verification</strong>.
+                  Uploaded screenshots are <strong>for manual verification</strong> by a staff member.
                 </p>
               </div>
 
@@ -157,11 +189,16 @@ export function PurchasePage() {
                   <h2 className="section-title mb-2">Ticket sales are closed</h2>
                   <p className="small text-secondary mb-0">
                     New purchases are not accepted now. If you already submitted a purchase, you can{' '}
-                    <a href="/status">check your purchase status</a>.
+                    <Link to="/status">check your purchase status</Link>.
                   </p>
                 </div>
               ) : availability && availability.available > 0 ? (
-                <PurchaseForm settings={settings} availability={availability} onSubmitted={handleSubmitted} />
+                <PurchaseForm
+                  settings={settings}
+                  availability={availability}
+                  onSubmitted={handleSubmitted}
+                  onCapacityChanged={() => void reload()}
+                />
               ) : (
                 <div className="card-clean p-4">
                   <h2 className="section-title mb-2">No tickets can be requested right now</h2>

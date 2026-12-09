@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { STATUS_LABELS } from '../lib/constants';
 import type { PurchaseStatus } from '../lib/constants';
@@ -104,9 +104,19 @@ export function ConfirmDialog({
   );
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+export function StatCard({
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  accent?: 'blue' | 'gold' | 'green' | 'red' | 'slate';
+}) {
   return (
-    <div className="card-clean stat-card p-3 h-100">
+    <div className={`card-clean stat-card p-3 h-100 ${accent ? `accent-${accent}` : ''}`}>
       <div className="stat-label">{label}</div>
       <div className="stat-value mt-2">{value}</div>
       {hint ? <div className="small text-secondary mt-1">{hint}</div> : null}
@@ -125,6 +135,95 @@ export function SetupNotice() {
         </p>
         <p className="text-secondary small mb-0">See <code>README.md</code> for the full setup steps.</p>
       </div>
+    </div>
+  );
+}
+
+/** Sold / reserved / available bar. Widths are clamped so a bad count never overflows. */
+export function CapacityBar({
+  sold,
+  reserved,
+  capacity,
+  dark = false,
+  showLegend = true,
+}: {
+  sold: number;
+  reserved: number;
+  capacity: number;
+  dark?: boolean;
+  showLegend?: boolean;
+}) {
+  const safeCapacity = Math.max(1, capacity);
+  const soldPct = Math.min(100, Math.max(0, (sold / safeCapacity) * 100));
+  const reservedPct = Math.min(100 - soldPct, Math.max(0, (reserved / safeCapacity) * 100));
+  const available = Math.max(0, capacity - sold - reserved);
+  return (
+    <div>
+      <div
+        className={`capacity-bar ${dark ? 'on-dark' : ''}`}
+        role="img"
+        aria-label={`${sold} sold, ${reserved} reserved, ${available} available out of ${capacity}`}
+      >
+        <span className="sold" style={{ width: `${soldPct}%` }} />
+        <span className="reserved" style={{ width: `${reservedPct}%` }} />
+      </div>
+      {showLegend ? (
+        <div className={`capacity-legend mt-2 ${dark ? 'text-white-50' : 'text-secondary'}`}>
+          <span>
+            <span className="swatch" style={{ background: dark ? 'var(--gold)' : 'var(--brand-bright)' }} />
+            {sold} sold
+          </span>
+          <span>
+            <span className="swatch" style={{ background: dark ? 'rgba(217,164,65,.45)' : '#f2b84b' }} />
+            {reserved} under review
+          </span>
+          <span>
+            <span
+              className="swatch"
+              style={{ background: dark ? 'rgba(255,255,255,.16)' : 'var(--line)', border: '1px solid rgba(0,0,0,.08)' }}
+            />
+            {available} available
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Small button that copies text and confirms for two seconds. */
+export function CopyButton({ text, label = 'Copy', className = '' }: { text: string; label?: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className={`btn btn-sm ${copied ? 'btn-success' : 'btn-outline-secondary'} ${className}`}
+      onClick={() => {
+        void navigator.clipboard
+          ?.writeText(text)
+          .then(() => setCopied(true))
+          .catch(() => undefined);
+      }}
+    >
+      {copied ? 'Copied' : label}
+    </button>
+  );
+}
+
+/** Lists assigned ticket numbers as ticket-style chips. */
+export function TicketChips({ numbers }: { numbers: number[] }) {
+  if (numbers.length === 0) return null;
+  return (
+    <div className="ticket-chips">
+      {numbers.map((value) => (
+        <span key={value} className="ticket-chip">
+          #{value}
+        </span>
+      ))}
     </div>
   );
 }

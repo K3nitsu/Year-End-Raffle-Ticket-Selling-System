@@ -12,14 +12,23 @@ interface Props {
   settings: RaffleSettings;
   availability: Availability;
   onSubmitted: (result: CreatePurchaseResult) => void;
+  /** Called when the server says capacity changed, so the page can refresh counts. */
+  onCapacityChanged?: () => void;
 }
 
-export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function PurchaseForm({ settings, availability, onSubmitted, onCapacityChanged }: Props) {
+  const maxQuantity = Math.max(1, Math.min(availability.available, 125));
   const schema = useMemo(() => createPurchaseSchema(availability.available), [availability.available]);
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<PurchaseFormValues>({
@@ -38,11 +47,13 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
   const [preview, setPreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
 
-  const quantity = Number(watch('quantity'));
+  const rawQuantity = Number(watch('quantity'));
+  const quantity = Number.isInteger(rawQuantity) && rawQuantity >= 1 ? rawQuantity : 0;
   const unitPrice = Number(settings.ticket_price) || 0;
-  const total = Number.isFinite(quantity) && quantity >= 1 ? computeTotal(unitPrice, quantity) : 0;
+  const total = quantity >= 1 ? computeTotal(unitPrice, quantity) : 0;
 
   useEffect(() => {
     if (!file) {
@@ -53,6 +64,17 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
+  const chooseFile = (next: File | null) => {
+    setFile(next);
+    setFileError(next ? validateProofFile(next) : null);
+  };
+
+  const stepQuantity = (delta: number) => {
+    const base = quantity >= 1 ? quantity : 1;
+    const next = Math.min(maxQuantity, Math.max(1, base + delta));
+    setValue('quantity', next, { shouldValidate: true, shouldDirty: true });
+  };
 
   const onSubmit = async (values: PurchaseFormValues) => {
     setServerError(null);
@@ -91,8 +113,10 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
     });
 
     if (error) {
-      setServerError(safeErrorMessage(error));
-      await supabase.storage.from(PROOF_BUCKET).remove([path]);
+      const message = safeErrorMessage(error);
+      setServerError(message);
+      // The live count changed (someone else reserved tickets): refresh it.
+      if (/not enough tickets|sales are closed|not ready/i.test(message)) onCapacityChanged?.();
       return;
     }
 
@@ -105,13 +129,17 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your tickets</h2>
-      <p className="small text-secondary mb-3">No account needed. Pay through GCash, then upload your receipt.</p>
+      <p className="small text-secondary mb-4">No account needed. Pay through GCash, then upload your receipt.</p>
 
       {serverError ? (
         <div className="alert alert-danger small py-2" role="alert">
           {serverError}
         </div>
       ) : null}
+
+      <p className="form-step">
+        <span className="num">1</span>Your details
+      </p>
 
       <div className="mb-3">
         <label className="form-label small fw-semibold" htmlFor="email">
@@ -121,6 +149,7 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
           id="email"
           type="email"
           autoComplete="email"
+          placeholder="you@example.com"
           className={`form-control ${errors.email ? 'is-invalid' : ''}`}
           aria-describedby="email-help"
           {...register('email')}
@@ -139,19 +168,19 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
           id="fullName"
           type="text"
           autoComplete="name"
+          placeholder="Juan Dela Cruz"
           className={`form-control ${errors.fullName ? 'is-invalid' : ''}`}
           {...register('fullName')}
         />
         {errors.fullName ? <div className="invalid-feedback d-block">{errors.fullName.message}</div> : null}
       </div>
 
-      <div className="row g-3 mb-3">
+      <div className="row g-3 mb-1">
         <div className="col-12 col-sm-6">
           <label className="form-label small fw-semibold" htmlFor="program">
             Program
           </label>
           <input id="program" className="form-control" value="BSCpE" readOnly disabled />
-          <div className="form-text">Fixed for this raffle.</div>
         </div>
         <div className="col-12 col-sm-6">
           <label className="form-label small fw-semibold" htmlFor="section">
@@ -168,22 +197,61 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
         </div>
       </div>
 
-      <div className="mb-3">
-        <label className="form-label small fw-semibold" htmlFor="quantity">
-          Number of tickets
-        </label>
-        <input
-          id="quantity"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={Math.max(1, availability.available)}
-          step={1}
-          className={`form-control ${errors.quantity ? 'is-invalid' : ''}`}
-          {...register('quantity')}
-        />
-        <div className="form-text">{availability.available} ticket(s) can still be requested.</div>
-        {errors.quantity ? <div className="invalid-feedback d-block">{errors.quantity.message}</div> : null}
+      <div className="form-divider" />
+
+      <p className="form-step">
+        <span className="num">2</span>Tickets and payment
+      </p>
+
+      <div className="row g-3 align-items-stretch mb-3">
+        <div className="col-12 col-sm-6">
+          <label className="form-label small fw-semibold" htmlFor="quantity">
+            Number of tickets
+          </label>
+          <div className="qty-stepper input-group">
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => stepQuantity(-1)}
+              disabled={quantity <= 1}
+              aria-label="One ticket fewer"
+            >
+              {'−'}
+            </button>
+            <input
+              id="quantity"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={maxQuantity}
+              step={1}
+              className={`form-control ${errors.quantity ? 'is-invalid' : ''}`}
+              {...register('quantity')}
+            />
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => stepQuantity(1)}
+              disabled={quantity >= maxQuantity}
+              aria-label="One ticket more"
+            >
+              +
+            </button>
+          </div>
+          <div className="form-text">
+            {availability.available} ticket{availability.available === 1 ? '' : 's'} can still be requested.
+          </div>
+          {errors.quantity ? <div className="invalid-feedback d-block">{errors.quantity.message}</div> : null}
+        </div>
+        <div className="col-12 col-sm-6">
+          <div className="order-summary h-100" aria-live="polite">
+            <div className="small text-secondary">
+              {quantity >= 1 ? `${quantity} × ${formatPeso(unitPrice)}` : 'Enter a quantity'}
+            </div>
+            <div className="total">{formatPeso(total)}</div>
+            <div className="small text-secondary">Send this exact amount by GCash.</div>
+          </div>
+        </div>
       </div>
 
       <div className="mb-3">
@@ -193,6 +261,7 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
         <input
           id="gcashReference"
           type="text"
+          placeholder="e.g. 1029384756"
           className={`form-control ${errors.gcashReference ? 'is-invalid' : ''}`}
           {...register('gcashReference')}
         />
@@ -200,29 +269,62 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
         {errors.gcashReference ? <div className="invalid-feedback d-block">{errors.gcashReference.message}</div> : null}
       </div>
 
+      <div className="form-divider" />
+
+      <p className="form-step">
+        <span className="num">3</span>Upload your receipt
+      </p>
+
       <div className="mb-3">
         <label className="form-label small fw-semibold" htmlFor="proof">
           Payment screenshot
         </label>
-        <input
-          id="proof"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className={`form-control ${fileError ? 'is-invalid' : ''}`}
-          onChange={(event) => {
-            const next = event.target.files?.[0] ?? null;
-            setFile(next);
-            setFileError(next ? validateProofFile(next) : null);
+        <div
+          className={`dropzone ${dragging ? 'is-dragging' : ''} ${fileError ? 'is-invalid' : ''}`}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
           }}
-        />
-        <div className="form-text">JPEG, PNG or WebP. Maximum 5 MB.</div>
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            chooseFile(event.dataTransfer.files?.[0] ?? null);
+          }}
+        >
+          {preview && !fileError ? (
+            <img src={preview} alt="Preview of your payment screenshot" className="thumb" />
+          ) : (
+            <span className="icon" aria-hidden="true">
+              {'⇧'}
+            </span>
+          )}
+          <div className="small">
+            {file ? (
+              <>
+                <div className="fw-semibold text-break">{file.name}</div>
+                <div className="text-secondary">
+                  {formatBytes(file.size)} {'·'} click to choose another file
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="fw-semibold">Click to choose or drag your screenshot here</div>
+                <div className="text-secondary">JPEG, PNG or WebP. Maximum 5 MB.</div>
+              </>
+            )}
+          </div>
+          <input
+            id="proof"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}
+          />
+        </div>
         {fileError ? <div className="invalid-feedback d-block">{fileError}</div> : null}
-        {preview && !fileError ? (
-          <img src={preview} alt="Preview of your payment screenshot" className="proof-preview mt-2" />
-        ) : null}
       </div>
 
-      <div className="form-check mb-3">
+      <div className="form-check mb-4">
         <input
           className={`form-check-input ${errors.paymentConfirmed ? 'is-invalid' : ''}`}
           type="checkbox"
@@ -237,13 +339,17 @@ export function PurchaseForm({ settings, availability, onSubmitted }: Props) {
         ) : null}
       </div>
 
-      <div className="d-flex flex-wrap gap-2 align-items-center">
-        <button type="submit" className="btn btn-primary px-4" disabled={isSubmitting}>
-          {isSubmitting ? 'Submitting\u2026' : 'Submit purchase for review'}
-        </button>
-        <span className="small text-secondary">Total to pay: {formatPeso(total)}</span>
-      </div>
-      <p className="small text-secondary mt-3 mb-0">
+      <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting}>
+        {isSubmitting ? (
+          <>
+            <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+            Submitting{'…'}
+          </>
+        ) : (
+          `Submit purchase for review · ${formatPeso(total)}`
+        )}
+      </button>
+      <p className="small text-secondary mt-3 mb-0 text-center">
         Your purchase starts as pending. Ticket numbers are given only after a staff member checks your GCash payment.
       </p>
     </form>

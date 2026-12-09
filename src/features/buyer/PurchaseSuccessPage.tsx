@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { formatPeso } from '../../lib/pricing';
 import { relativeExpiry } from '../../lib/format';
-import { InlineAlert } from '../../components/UI';
+import { CopyButton, InlineAlert } from '../../components/UI';
 
 interface SuccessState {
   reference?: string;
@@ -37,8 +37,15 @@ export function PurchaseSuccessPage() {
   return (
     <div className="container py-5" style={{ maxWidth: 720 }}>
       <div className="card-clean p-4">
-        <p className="small text-uppercase text-secondary fw-semibold mb-1">Purchase received</p>
-        <h1 className="h3 fw-bold mb-3">{state.reference}</h1>
+        <div className="d-flex align-items-center gap-3 mb-3">
+          <span className="avatar" style={{ width: 48, height: 48, fontSize: '1.3rem' }} aria-hidden="true">
+            {'\u2713'}
+          </span>
+          <div>
+            <p className="small text-uppercase text-secondary fw-semibold mb-0">Purchase received</p>
+            <h1 className="h3 fw-bold mb-0 mono">{state.reference}</h1>
+          </div>
+        </div>
 
         {state.duplicate ? (
           <InlineAlert tone="warning">
@@ -71,13 +78,7 @@ export function PurchaseSuccessPage() {
               <Link className="btn btn-primary btn-sm" to={statusLink}>
                 Open my purchase status
               </Link>
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm"
-                onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${statusLink}`)}
-              >
-                Copy status link
-              </button>
+              <CopyButton text={`${window.location.origin}${statusLink}`} label="Copy status link" />
             </div>
           </>
         ) : (

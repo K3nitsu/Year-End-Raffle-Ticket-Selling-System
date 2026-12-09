@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatDateTime } from '../../lib/format';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
-import { EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
+import { CapacityBar, EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
+import { formatTicketRanges } from '../../lib/tickets';
 import type { InventoryRow, InventorySummary } from '../../types';
 
 export function InventoryPage() {
@@ -33,6 +34,18 @@ export function InventoryPage() {
 
   const visible = filter === 'ALL' ? rows : rows.filter((row) => row.state === filter);
 
+  // One line per purchase instead of one per ticket.
+  const assignments = Object.values(
+    rows
+      .filter((row) => row.state === 'SOLD')
+      .reduce<Record<string, { reference: string; numbers: number[]; assignedAt: string | null }>>((acc, row) => {
+        const key = row.purchase_id ?? String(row.ticket_number);
+        acc[key] ??= { reference: row.purchase_reference ?? '\u2014', numbers: [], assignedAt: row.assigned_at };
+        acc[key].numbers.push(row.ticket_number);
+        return acc;
+      }, {}),
+  ).sort((a, b) => a.numbers[0] - b.numbers[0]);
+
   return (
     <>
       <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -51,16 +64,21 @@ export function InventoryPage() {
       {summary ? (
         <div className="row g-3 mb-4">
           <div className="col-6 col-lg-3">
-            <StatCard label="Capacity" value={summary.capacity} />
+            <StatCard accent="slate" label="Capacity" value={summary.capacity} hint="Numbers 751 to 875" />
           </div>
           <div className="col-6 col-lg-3">
-            <StatCard label="Sold" value={summary.sold} />
+            <StatCard accent="blue" label="Sold" value={summary.sold} hint="Numbered and approved" />
           </div>
           <div className="col-6 col-lg-3">
-            <StatCard label="Reserved" value={summary.reserved} hint="Pending, not yet numbered" />
+            <StatCard accent="gold" label="Reserved" value={summary.reserved} hint="Pending, not yet numbered" />
           </div>
           <div className="col-6 col-lg-3">
-            <StatCard label="Available" value={summary.available} />
+            <StatCard accent="green" label="Available" value={summary.available} hint="Can still be requested" />
+          </div>
+          <div className="col-12">
+            <div className="card-clean p-3">
+              <CapacityBar sold={summary.sold} reserved={summary.reserved} capacity={summary.capacity} />
+            </div>
           </div>
         </div>
       ) : null}
@@ -71,7 +89,20 @@ export function InventoryPage() {
 
       <div className="card-clean p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h2 className="section-title mb-0">All ticket numbers</h2>
+          <div>
+            <h2 className="section-title mb-1">All ticket numbers</h2>
+            <div className="ticket-legend small text-secondary d-flex gap-3">
+              <span>
+                <span className="swatch" style={{ background: '#0f2a5f' }} />
+                Sold
+              </span>
+              <span>
+                <span className="swatch" style={{ background: '#fff' }} />
+                Free
+              </span>
+              <span>Hover a sold number to see its purchase.</span>
+            </div>
+          </div>
           <div className="btn-group btn-group-sm" role="group" aria-label="Filter ticket state">
             {(['ALL', 'AVAILABLE', 'SOLD'] as const).map((value) => (
               <button
@@ -105,28 +136,30 @@ export function InventoryPage() {
         )}
 
         <h3 className="h6 fw-semibold">Sold ticket assignments</h3>
-        {rows.filter((row) => row.state === 'SOLD').length === 0 ? (
+        {assignments.length === 0 ? (
           <p className="small text-secondary mb-0">No tickets assigned yet.</p>
         ) : (
           <div className="table-responsive">
-            <table className="table table-sm mb-0">
+            <table className="table table-modern table-sm mb-0">
               <thead>
-                <tr className="small text-secondary">
-                  <th scope="col">Ticket</th>
+                <tr>
+                  <th scope="col">Ticket numbers</th>
+                  <th scope="col" className="text-end">
+                    Count
+                  </th>
                   <th scope="col">Purchase reference</th>
                   <th scope="col">Assigned</th>
                 </tr>
               </thead>
               <tbody>
-                {rows
-                  .filter((row) => row.state === 'SOLD')
-                  .map((row) => (
-                    <tr key={row.ticket_number}>
-                      <td className="fw-semibold small">{row.ticket_number}</td>
-                      <td className="small">{row.purchase_reference}</td>
-                      <td className="small">{formatDateTime(row.assigned_at)}</td>
-                    </tr>
-                  ))}
+                {assignments.map((item) => (
+                  <tr key={item.reference + item.numbers[0]}>
+                    <td className="fw-semibold small">{formatTicketRanges(item.numbers)}</td>
+                    <td className="small text-end">{item.numbers.length}</td>
+                    <td className="small mono">{item.reference}</td>
+                    <td className="small text-secondary">{formatDateTime(item.assignedAt)}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

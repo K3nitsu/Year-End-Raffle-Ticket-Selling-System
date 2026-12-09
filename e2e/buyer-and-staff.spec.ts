@@ -57,7 +57,7 @@ test.describe('staff permissions', () => {
     const firstOpen = page.getByRole('link', { name: 'Open' }).first();
     if (await firstOpen.count()) {
       await firstOpen.click();
-      await expect(page.getByRole('button', { name: 'Approve purchase' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /approve/i })).toHaveCount(0);
     }
   });
 });

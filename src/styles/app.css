@@ -283,3 +283,519 @@ a {
     padding: 1rem;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   UI refresh: shared pieces
+   --------------------------------------------------------------------------- */
+.public-header .nav-link-soft {
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.public-header .nav-link-soft:hover,
+.public-header .nav-link-soft.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark .logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--gold);
+  color: #0b1c40;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.sales-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.sales-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.sales-pill[data-status='OPEN'] .dot {
+  background: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+}
+
+.sales-pill[data-status='PAUSED'] .dot {
+  background: #fbbf24;
+}
+
+.sales-pill[data-status='CLOSED'] .dot {
+  background: #f87171;
+}
+
+/* Capacity bar: sold / reserved / available */
+.capacity-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.capacity-bar > span {
+  display: block;
+  height: 100%;
+  transition: width 0.4s ease;
+}
+
+.capacity-bar .sold {
+  background: var(--brand-bright);
+}
+
+.capacity-bar .reserved {
+  background: repeating-linear-gradient(45deg, #f2b84b, #f2b84b 6px, #e9a42c 6px, #e9a42c 12px);
+}
+
+.capacity-bar.on-dark {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.capacity-bar.on-dark .sold {
+  background: var(--gold);
+}
+
+.capacity-bar.on-dark .reserved {
+  background: rgba(217, 164, 65, 0.45);
+}
+
+.capacity-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  font-size: 0.8rem;
+}
+
+.capacity-legend .swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 0.35rem;
+  vertical-align: -1px;
+}
+
+.hero-panel {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  padding: 1.25rem;
+  backdrop-filter: blur(4px);
+}
+
+.hero-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  counter-reset: step;
+}
+
+.hero-steps li {
+  counter-increment: step;
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.45rem 0;
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.hero-steps li::before {
+  content: counter(step);
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: var(--gold);
+  color: #0b1c40;
+}
+
+/* Buyer form */
+.form-step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin: 0 0 0.85rem;
+}
+
+.form-step .num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #e8eefc;
+  color: var(--brand-bright);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.form-divider {
+  border-top: 1px dashed var(--line);
+  margin: 1.25rem 0;
+}
+
+.qty-stepper {
+  display: flex;
+  align-items: stretch;
+  max-width: 190px;
+}
+
+.qty-stepper .btn {
+  width: 44px;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.qty-stepper .form-control {
+  text-align: center;
+  font-weight: 700;
+  border-radius: 0;
+}
+
+.order-summary {
+  background: #f4f7ff;
+  border: 1px solid #d9e3fb;
+  border-radius: 14px;
+  padding: 1rem 1.1rem;
+}
+
+.order-summary .total {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--brand);
+  line-height: 1.1;
+}
+
+.dropzone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  border: 2px dashed #c7d2e6;
+  border-radius: 14px;
+  padding: 1rem;
+  background: #fbfcfe;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dropzone:hover,
+.dropzone.is-dragging,
+.dropzone:focus-within {
+  border-color: var(--brand-bright);
+  background: #f4f7ff;
+}
+
+.dropzone.is-invalid {
+  border-color: #dc3545;
+}
+
+.dropzone input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.dropzone .thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: #fff;
+  flex: 0 0 auto;
+}
+
+.dropzone .icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8eefc;
+  color: var(--brand-bright);
+  font-size: 1.4rem;
+  flex: 0 0 auto;
+}
+
+.pay-amount {
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f2a5f, #1c4fbf);
+  color: #fff;
+  padding: 1rem 1.1rem;
+}
+
+.pay-amount .value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.copy-row:last-child {
+  border-bottom: 0;
+}
+
+/* Ticket chips (status page, detail page) */
+.ticket-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ticket-chip {
+  position: relative;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  background: #fff7e6;
+  border: 1px dashed #d9a441;
+  color: #7a4d00;
+}
+
+/* Status timeline */
+.timeline {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  flex: 1;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  position: relative;
+}
+
+.timeline li .node {
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 0.35rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.8rem;
+  background: var(--line);
+  color: var(--ink-soft);
+  position: relative;
+  z-index: 1;
+}
+
+.timeline li::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: calc(50% + 18px);
+  right: calc(-50% + 18px);
+  height: 2px;
+  background: var(--line);
+}
+
+.timeline li:last-child::after {
+  display: none;
+}
+
+.timeline li.done .node {
+  background: var(--brand-bright);
+  color: #fff;
+}
+
+.timeline li.done::after {
+  background: var(--brand-bright);
+}
+
+.timeline li.failed .node {
+  background: #dc3545;
+  color: #fff;
+}
+
+.timeline li.current .node {
+  background: #f2b84b;
+  color: #5a3a00;
+}
+
+.timeline li.done,
+.timeline li.current,
+.timeline li.failed {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Staff pages */
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.01em;
+}
+
+td.mono,
+span.mono {
+  font-size: 0.85em;
+}
+
+.table-modern thead th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  font-weight: 700;
+  border-bottom-width: 1px;
+  white-space: nowrap;
+}
+
+.table-modern tbody tr {
+  transition: background 0.12s ease;
+}
+
+.table-modern tbody tr.row-link {
+  cursor: pointer;
+}
+
+.table-modern tbody tr:hover {
+  background: #f8faff;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #e8eefc;
+  color: var(--brand-bright);
+  flex: 0 0 auto;
+}
+
+.stat-card.accent-blue {
+  border-top: 3px solid var(--brand-bright);
+}
+
+.stat-card.accent-gold {
+  border-top: 3px solid #e9a42c;
+}
+
+.stat-card.accent-green {
+  border-top: 3px solid #16a34a;
+}
+
+.stat-card.accent-red {
+  border-top: 3px solid #dc2626;
+}
+
+.stat-card.accent-slate {
+  border-top: 3px solid #64748b;
+}
+
+.admin-nav .nav-count {
+  float: right;
+  background: var(--gold);
+  color: #0b1c40;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  margin-top: 0.1rem;
+}
+
+.admin-nav a .nav-icon {
+  display: inline-block;
+  width: 1.4rem;
+  opacity: 0.8;
+}
+
+.ticket-cell[data-state='SOLD'] {
+  cursor: help;
+}
+
+.ticket-legend .swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  vertical-align: -2px;
+  margin-right: 0.35rem;
+}
+
+.decision-card {
+  position: sticky;
+  top: 1rem;
+}
+
+.amount-callout {
+  border-radius: 12px;
+  background: #f4f7ff;
+  border: 1px solid #d9e3fb;
+  padding: 0.85rem 1rem;
+}
+
+.amount-callout .value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+@media (max-width: 575.98px) {
+  .public-header .nav-link-soft {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .brand-mark .full {
+    display: none;
+  }
+}
