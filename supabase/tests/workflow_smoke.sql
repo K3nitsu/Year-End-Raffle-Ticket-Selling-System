@@ -11,6 +11,11 @@ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000aa
 insert into public.staff_profiles (id, email, full_name, role)
 values ('00000000-0000-4000-8000-0000000000aa', 'smoke-owner@example.com', 'Smoke Owner', 'SUPER_ADMIN');
 
+-- Screenshots the buyers "uploaded".
+insert into storage.objects (bucket_id, name) values
+  ('payment-proofs', '2026-12/smoke-a.png'),
+  ('payment-proofs', '2026-12/smoke-b.png');
+
 do $$
 declare
   v_a jsonb;
