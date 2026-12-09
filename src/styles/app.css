@@ -12,7 +12,7 @@
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
 }
 
 a {
@@ -1368,4 +1368,15 @@ section.public-hero .col-lg-5 > * {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* One bundled font everywhere, so every device shows the same type. */
+:root {
+  --bs-body-font-family: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
