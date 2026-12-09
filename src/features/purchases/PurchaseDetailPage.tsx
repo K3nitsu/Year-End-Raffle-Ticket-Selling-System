@@ -142,6 +142,7 @@ export function PurchaseDetailPage() {
     !!purchase.reservation_expires_at &&
     new Date(purchase.reservation_expires_at) <= new Date();
   const canReview = can(profile?.role, 'purchase:review');
+  const canRenew = can(profile?.role, 'settings:edit');
 
   return (
     <>
@@ -247,7 +248,7 @@ export function PurchaseDetailPage() {
                 <InlineAlert tone="warning">
                   This reservation has expired. Approval is blocked. A Super Admin can renew it first.
                 </InlineAlert>
-                {can(profile?.role, 'settings:edit') ? (
+                {canRenew ? (
                   <button className="btn btn-outline-secondary btn-sm" onClick={() => void renew()} disabled={busy}>
                     Renew reservation
                   </button>
@@ -275,10 +276,8 @@ export function PurchaseDetailPage() {
           onCancel={() => setShowApprove(false)}
           onConfirm={() => void approve()}
         >
-          <p className="mb-0">
-            This assigns {purchase.quantity} ticket number(s) and queues the confirmation email to{' '}
-            {purchase.buyer_email}. This cannot be undone from this page.
-          </p>
+          This assigns {purchase.quantity} ticket number(s) and queues the confirmation email to {purchase.buyer_email}.
+          This cannot be undone from this page.
         </ConfirmDialog>
       ) : null}
 
