@@ -89,9 +89,31 @@ export function SettingsPage() {
   const patch = (values: Partial<FormState>) => setForm((current) => ({ ...current, ...values }));
 
   const save = async () => {
-    setBusy(true);
     setError(null);
     setNotice(null);
+
+    // An empty number field becomes Number('') = 0, which silently set the price
+    // to PHP 0.00. Validate before anything is uploaded or saved.
+    const price = form.ticket_price.trim() === '' ? Number.NaN : Number(form.ticket_price);
+    const hours = form.reservation_hours.trim() === '' ? Number.NaN : Number(form.reservation_hours);
+    if (!Number.isFinite(price) || price < 0 || Math.round(price * 100) !== price * 100) {
+      setError('Enter a ticket price of 0 or more, with at most two decimal places.');
+      return;
+    }
+    if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
+      setError('Reservation hold must be a whole number of hours from 1 to 720.');
+      return;
+    }
+    if (settings?.sales_status === 'OPEN' && (price <= 0 || !form.gcash_number.trim())) {
+      setError('Sales are open, so the ticket price must be above 0 and the GCash number cannot be empty.');
+      return;
+    }
+    if (form.organizer_contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.organizer_contact_email.trim())) {
+      setError('Enter a valid organizer contact email, or leave it empty.');
+      return;
+    }
+
+    setBusy(true);
 
     if (qrFile) {
       const extension = qrFile.type === 'image/png' ? 'png' : qrFile.type === 'image/webp' ? 'webp' : 'jpg';
@@ -122,8 +144,8 @@ export function SettingsPage() {
         gcash_number: form.gcash_number,
         gcash_account_name: form.gcash_account_name,
         payment_instructions: form.payment_instructions,
-        ticket_price: Number(form.ticket_price),
-        reservation_hours: Number(form.reservation_hours),
+        ticket_price: price,
+        reservation_hours: hours,
         send_rejection_emails: form.send_rejection_emails,
         allow_viewer_proof_access: form.allow_viewer_proof_access,
       },
@@ -139,6 +161,8 @@ export function SettingsPage() {
 
   const changeSalesStatus = async () => {
     if (!pendingSales) return;
+    setError(null);
+    setNotice(null);
     setBusy(true);
     const { error: rpcError } = await supabase.rpc('update_raffle_settings', { p_patch: { sales_status: pendingSales } });
     setBusy(false);
