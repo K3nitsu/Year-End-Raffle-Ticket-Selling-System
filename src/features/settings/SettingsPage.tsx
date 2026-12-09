@@ -14,8 +14,6 @@ type FormState = {
   organizer_contact_email: string;
   gcash_number: string;
   gcash_account_name: string;
-  maya_number: string;
-  maya_account_name: string;
   payment_instructions: string;
   ticket_price: string;
   reservation_hours: string;
@@ -32,8 +30,6 @@ const EMPTY: FormState = {
   organizer_contact_email: '',
   gcash_number: '',
   gcash_account_name: '',
-  maya_number: '',
-  maya_account_name: '',
   payment_instructions: '',
   ticket_price: '0',
   reservation_hours: '24',
@@ -41,8 +37,8 @@ const EMPTY: FormState = {
   allow_viewer_proof_access: false,
 };
 
-type QrKey = 'gcash' | 'maya';
-const QR_LABELS: Record<QrKey, string> = { gcash: 'GCash', maya: 'Maya' };
+type QrKey = 'gcash';
+const QR_LABELS: Record<QrKey, string> = { gcash: 'GCash' };
 
 function toLocalInput(value: string | null): string {
   if (!value) return '';
@@ -78,8 +74,6 @@ export function SettingsPage() {
         organizer_contact_email: row.organizer_contact_email,
         gcash_number: row.gcash_number,
         gcash_account_name: row.gcash_account_name,
-        maya_number: row.maya_number ?? '',
-        maya_account_name: row.maya_account_name ?? '',
         payment_instructions: row.payment_instructions,
         ticket_price: String(row.ticket_price ?? 0),
         reservation_hours: String(row.reservation_hours ?? 24),
@@ -113,9 +107,9 @@ export function SettingsPage() {
       setError('Reservation hold must be a whole number of hours from 1 to 720.');
       return;
     }
-    const anyAccount = [form.gcash_number, form.maya_number].some((value) => value.trim());
+    const anyAccount = [form.gcash_number].some((value) => value.trim());
     if (settings?.sales_status === 'OPEN' && (price <= 0 || !anyAccount)) {
-      setError('Sales are open, so the ticket price must be above 0 and a GCash or Maya number must be set.');
+      setError('Sales are open, so the ticket price must be above 0 and the GCash number must be set.');
       return;
     }
     if (form.organizer_contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.organizer_contact_email.trim())) {
@@ -155,8 +149,6 @@ export function SettingsPage() {
         organizer_contact_email: form.organizer_contact_email,
         gcash_number: form.gcash_number,
         gcash_account_name: form.gcash_account_name,
-        maya_number: form.maya_number,
-        maya_account_name: form.maya_account_name,
         payment_instructions: form.payment_instructions,
         ticket_price: price,
         reservation_hours: hours,
@@ -193,7 +185,6 @@ export function SettingsPage() {
 
   const qrUrls: Record<QrKey, string | null> = {
     gcash: publicAssetUrl(settings?.gcash_qr_path),
-    maya: publicAssetUrl(settings?.maya_qr_path),
   };
   const qrInput = (key: QrKey) => (
     <>
@@ -322,20 +313,14 @@ export function SettingsPage() {
 
         <div className="col-lg-5">
           <div className="card-clean p-4 mb-3">
-            <h2 className="section-title mb-1">Payment accounts</h2>
+            <h2 className="section-title mb-1">Payment account</h2>
             <p className="small text-secondary mb-3">
-              Buyers see only the accounts with a number filled in. Leave a number empty to turn that method off. Use QR
-              codes with no fixed amount.
+              Buyers pay this GCash account with GCash or Maya (the QR is a QR Ph code, so both apps can scan it). Use a QR
+              with no fixed amount.
             </p>
-            <h3 className="h6 fw-bold">GCash</h3>
             {field('gcash-number', 'GCash number', 'gcash_number')}
             {field('gcash-name', 'Account name', 'gcash_account_name')}
             {qrInput('gcash')}
-            <hr />
-            <h3 className="h6 fw-bold">Maya</h3>
-            {field('maya-number', 'Maya number', 'maya_number')}
-            {field('maya-name', 'Account name', 'maya_account_name')}
-            {qrInput('maya')}
             <hr />
             <div className="mb-0">
               <label className="form-label small fw-semibold" htmlFor="instructions">

@@ -30,31 +30,21 @@ export function methodLabel(method: string | null | undefined): string {
   return METHOD_LABELS[(method as PaymentMethod) ?? 'GCASH'] ?? 'GCash';
 }
 
-/** The payment accounts the organizers set up, in display order. */
+/**
+ * The apps a buyer can pay with. There is one receiving account (the GCash
+ * number and QR); the QR is a QR Ph code, so Maya users can pay it too. The
+ * buyer picks the app they used so the right receipt format is read.
+ */
 export function paymentAccounts(settings: RaffleSettings | null | undefined): PaymentAccount[] {
-  if (!settings) return [];
-  const accounts: PaymentAccount[] = [];
-  if (settings.gcash_number?.trim()) {
-    accounts.push({
-      method: 'GCASH',
-      label: METHOD_LABELS.GCASH,
-      numberLabel: 'GCash number',
-      number: settings.gcash_number,
-      accountName: settings.gcash_account_name,
-      qrPath: settings.gcash_qr_path,
-      referenceLabel: REFERENCE_LABELS.GCASH,
-    });
-  }
-  if (settings.maya_number?.trim()) {
-    accounts.push({
-      method: 'MAYA',
-      label: METHOD_LABELS.MAYA,
-      numberLabel: 'Maya number',
-      number: settings.maya_number,
-      accountName: settings.maya_account_name ?? '',
-      qrPath: settings.maya_qr_path ?? null,
-      referenceLabel: REFERENCE_LABELS.MAYA,
-    });
-  }
-  return accounts;
+  if (!settings || !settings.gcash_number?.trim()) return [];
+  const shared = {
+    numberLabel: 'GCash number',
+    number: settings.gcash_number,
+    accountName: settings.gcash_account_name,
+    qrPath: settings.gcash_qr_path,
+  };
+  return [
+    { method: 'GCASH', label: METHOD_LABELS.GCASH, referenceLabel: REFERENCE_LABELS.GCASH, ...shared },
+    { method: 'MAYA', label: METHOD_LABELS.MAYA, referenceLabel: REFERENCE_LABELS.MAYA, ...shared },
+  ];
 }

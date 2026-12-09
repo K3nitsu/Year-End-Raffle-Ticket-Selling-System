@@ -227,15 +227,8 @@ begin
     raise exception 'FAIL: buyer whose short reservation expired was not banned';
   end if;
 
-  -- Maya: only when its account is set.
+  -- Maya: paid to the same GCash QR, read as a Maya receipt.
   perform set_config('request.jwt.claim.role', 'authenticated', true);
-  begin
-    perform public.create_purchase('m@example.com', 'Smoke M', 1, 'A1B2C3D4E5F6', '2026-12/smoke-m.png', 'smoke-key-m0', 50, 'MAYA');
-    raise exception 'FAIL: Maya accepted before its account was set';
-  exception when others then
-    if sqlerrm <> 'Choose a payment method that is offered on this page.' then raise exception 'FAIL: unexpected method message: %', sqlerrm; end if;
-  end;
-  perform public.update_raffle_settings('{"maya_number": "0918 000 0000", "maya_account_name": "MPC SSC"}');
   begin
     perform public.create_purchase('m@example.com', 'Smoke M', 1, '12345', '2026-12/smoke-m.png', 'smoke-key-m1', 50, 'MAYA');
     raise exception 'FAIL: short Maya reference accepted';
@@ -258,20 +251,19 @@ begin
   exception when others then
     if sqlerrm not like 'This receipt (reference number) was already used%' then raise exception 'FAIL: unexpected reuse message: %', sqlerrm; end if;
   end;
-  -- Sales can stay open with GCash off as long as another method is set.
+  -- No receiving account: neither app is offered.
+  perform public.update_raffle_settings('{"sales_status": "PAUSED"}');
   perform public.update_raffle_settings('{"gcash_number": ""}');
-  -- A method that was never set up is refused.
+  if public.fn_payment_method_enabled('MAYA') or public.fn_payment_method_enabled('GCASH') then
+    raise exception 'FAIL: payment methods still on without a GCash number';
+  end if;
   begin
     perform public.create_purchase('k@example.com', 'Smoke K', 1, '1029384756098', '2026-12/smoke-k.png', 'smoke-key-k1', 50, 'BANK');
     raise exception 'FAIL: an unknown payment method was accepted';
   exception when others then
-    if sqlerrm <> 'Choose a payment method that is offered on this page.' then raise exception 'FAIL: unexpected unknown-method message: %', sqlerrm; end if;
-  end;
-  begin
-    perform public.create_purchase('k@example.com', 'Smoke K', 1, '1029384756099', '2026-12/smoke-k.png', 'smoke-key-k2', 50, 'GCASH');
-    raise exception 'FAIL: GCash accepted after it was switched off';
-  exception when others then
-    if sqlerrm <> 'Choose a payment method that is offered on this page.' then raise exception 'FAIL: unexpected off message: %', sqlerrm; end if;
+    if sqlerrm not like 'Ticket sales are%' and sqlerrm <> 'Choose a payment method that is offered on this page.' then
+      raise exception 'FAIL: unexpected unknown-method message: %', sqlerrm;
+    end if;
   end;
 
   raise notice 'workflow_smoke: short and extra payment checks passed';

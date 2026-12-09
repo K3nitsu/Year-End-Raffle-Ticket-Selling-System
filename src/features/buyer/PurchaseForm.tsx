@@ -340,7 +340,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
               {quantity >= 1 ? `${quantity} × ${formatPeso(unitPrice)}` : 'Enter a quantity'}
             </div>
             <div className="total">{formatPeso(total)}</div>
-            <div className="small text-secondary">Send this exact amount by {methodName}.</div>
+            <div className="small text-secondary">Send this exact amount by GCash or Maya.</div>
           </div>
         </div>
       </div>
@@ -500,7 +500,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           </>
         ) : null}
         <div className="form-text">
-          Upload the whole receipt. The Ref No. and amount must be clearly visible. A receipt that was already used
+          Upload the whole receipt. The reference number and amount must be clearly visible. A receipt that was already used
           cannot be used again.
         </div>
       </div>
