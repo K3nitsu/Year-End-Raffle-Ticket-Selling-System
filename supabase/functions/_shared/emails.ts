@@ -6,7 +6,8 @@
 export interface ApprovalEmailData {
   buyerName: string;
   reference: string;
-  section: string;
+  program?: string | null;
+  section?: string | null;
   quantity: number;
   ticketNumbers: number[];
   amountPaid: number | null;
@@ -68,8 +69,8 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
     'Your payment has been checked and your raffle ticket purchase is confirmed.',
     '',
     `Raffle: ${data.raffleTitle}`,
-    'Program: BSCpE',
-    `Section: ${data.section}`,
+    ...(data.program ? [`Program: ${data.program}`] : []),
+    ...(data.section ? [`Section: ${data.section}`] : []),
     `Purchase reference: ${data.reference}`,
     `Approved ticket quantity: ${data.quantity}`,
     `Ticket numbers: ${numbers}`,
@@ -81,7 +82,7 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
     '',
     `Questions? Contact the organizers at ${data.contactEmail}.`,
     '',
-    'BSCpE Year-End Raffle',
+    data.raffleTitle,
   ].join('\n');
 
   const html = layout(
@@ -91,8 +92,8 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
       '<p style="margin:0 0 16px;">Your payment has been checked and your raffle ticket purchase is confirmed.</p>',
       '<table style="width:100%;font-size:14px;border-collapse:collapse;">',
       row('Raffle', data.raffleTitle),
-      row('Program', 'BSCpE'),
-      row('Section', data.section),
+      ...(data.program ? [row('Program', data.program)] : []),
+      ...(data.section ? [row('Section', data.section)] : []),
       row('Purchase reference', data.reference),
       row('Approved quantity', String(data.quantity)),
       row('Ticket numbers', numbers),
@@ -120,7 +121,7 @@ export function buildRejectionEmail(data: RejectionEmailData): BuiltEmail {
     'No ticket numbers were assigned for this purchase. The organizers handle any refund or follow-up',
     `directly. If you think this decision is incorrect, contact ${data.contactEmail}.`,
     '',
-    'BSCpE Year-End Raffle',
+    data.raffleTitle,
   ].join('\n');
 
   const html = layout(

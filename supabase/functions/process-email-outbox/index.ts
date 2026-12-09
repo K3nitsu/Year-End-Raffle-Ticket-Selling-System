@@ -7,7 +7,7 @@ import { buildApprovalEmail, buildRejectionEmail, type BuiltEmail } from '../_sh
 
 const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY') ?? '';
 const SENDER_EMAIL = Deno.env.get('BREVO_SENDER_EMAIL') ?? '';
-const SENDER_NAME = Deno.env.get('BREVO_SENDER_NAME') ?? 'BSCpE Year-End Raffle';
+const SENDER_NAME = Deno.env.get('BREVO_SENDER_NAME') ?? 'MPC Year-End Convocation 2026 Raffle';
 const MAX_ATTEMPTS = 5;
 const DISPLAY_TIMEZONE = Deno.env.get('DISPLAY_TIMEZONE') ?? 'Asia/Manila';
 
@@ -130,11 +130,12 @@ Deno.serve(async (request) => {
           ? buildApprovalEmail({
               buyerName: purchase.buyer_full_name,
               reference: purchase.purchase_reference,
+              program: purchase.program,
               section: purchase.section,
               quantity: purchase.quantity,
               ticketNumbers,
               amountPaid: purchase.total_amount,
-              raffleTitle: settings?.raffle_title ?? 'BSCpE Year-End Raffle',
+              raffleTitle: settings?.raffle_title || 'MPC Year-End Convocation 2026',
               drawAt: formatDrawAt(settings?.draw_at),
               contactEmail: settings?.organizer_contact_email || 'the organizers',
             })
@@ -142,7 +143,7 @@ Deno.serve(async (request) => {
               buyerName: purchase.buyer_full_name,
               reference: purchase.purchase_reference,
               reason: purchase.rejection_reason,
-              raffleTitle: settings?.raffle_title ?? 'BSCpE Year-End Raffle',
+              raffleTitle: settings?.raffle_title || 'MPC Year-End Convocation 2026',
               contactEmail: settings?.organizer_contact_email || 'the organizers',
             });
     } catch (buildError) {

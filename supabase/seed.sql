@@ -6,7 +6,7 @@
 insert into public.raffle_settings (id, raffle_title, raffle_description, sales_status)
 values (
   1,
-  'BSCpE Year-End Raffle',
+  'MPC Year-End Convocation 2026',
   'Buy a ticket, pay through GCash, and wait for staff verification.',
   'DRAFT'
 )

@@ -1,4 +1,4 @@
-import type { PurchaseStatus, SalesStatus, Section, StaffRole } from '../lib/constants';
+import type { PurchaseStatus, SalesStatus, StaffRole } from '../lib/constants';
 
 export interface StaffProfile {
   id: string;
@@ -15,8 +15,9 @@ export interface Purchase {
   purchase_reference: string;
   buyer_email: string;
   buyer_full_name: string;
-  program: 'BSCpE';
-  section: Section;
+  /** No longer collected; set only on purchases made before the raffle opened to everyone. */
+  program: string | null;
+  section: string | null;
   quantity: number;
   unit_price: number;
   total_amount: number;
@@ -117,8 +118,8 @@ export interface AuditLogRow {
 export interface PurchaseStatusView {
   purchase_reference: string;
   buyer_full_name: string;
-  program: 'BSCpE';
-  section: string;
+  program: string | null;
+  section: string | null;
   quantity: number;
   total_amount: number;
   status: PurchaseStatus;

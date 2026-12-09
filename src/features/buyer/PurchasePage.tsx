@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { RAFFLE_NAME } from '../../lib/constants';
 import { usePublicRaffle } from './usePublicRaffle';
 import { PurchaseForm } from './PurchaseForm';
 import { formatPeso } from '../../lib/pricing';
 import { formatDateTime } from '../../lib/format';
 import { publicAssetUrl } from '../../lib/supabase';
-import { CapacityBar, CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
+import { CopyButton, EmptyState, InlineAlert, Loading, OfficialAnnouncementCard } from '../../components/UI';
 import type { CreatePurchaseResult } from '../../types';
 
 export function PurchasePage() {
@@ -25,7 +27,36 @@ export function PurchasePage() {
   };
 
   const qrUrl = publicAssetUrl(settings?.gcash_qr_path);
+  const canBuy = salesOpenFlag(availability);
+
   const salesOpen = availability?.sales_status === 'OPEN';
+
+  const raffleDetails =
+    settings?.terms_text || settings?.prize_details ? (
+      <div className="card-clean p-4">
+        <h2 className="section-title mb-3">Raffle details</h2>
+        {settings?.prize_details ? (
+          <>
+            <h3 className="h6 fw-semibold">Prizes</h3>
+            <p className="small text-secondary" style={{ whiteSpace: 'pre-line' }}>
+              {settings.prize_details}
+            </p>
+          </>
+        ) : null}
+        {settings?.terms_text ? (
+          <>
+            <h3 className="h6 fw-semibold">Terms and draw</h3>
+            <p className="small text-secondary mb-0" style={{ whiteSpace: 'pre-line' }}>
+              {settings.terms_text}
+            </p>
+          </>
+        ) : null}
+        <p className="small text-secondary mt-3 mb-0">
+          Questions? {settings?.organizer_contact_email || 'Contact the organizers.'}
+        </p>
+      </div>
+    ) : null;
+
 
   return (
     <>
@@ -40,12 +71,12 @@ export function PurchasePage() {
                 </span>
                 <span className="eyebrow">Ticket numbers 751 to 875</span>
               </div>
-              <h1>{settings?.raffle_title || 'BSCpE Year-End Raffle'}</h1>
+              <h1>{settings?.raffle_title || RAFFLE_NAME}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||
                   'One ticket, one chance. Pay through GCash, upload your proof, and a staff member will verify your purchase.'}
               </p>
-              <div className="d-flex flex-wrap gap-3 mb-4">
+              <div className="d-flex flex-wrap gap-3 mb-4 hero-stats">
                 <div className="ticket-stub">
                   <div className="label">Tickets left</div>
                   <div className="value">{loading ? '\u2014' : (availability?.available ?? 0)}</div>
@@ -55,7 +86,7 @@ export function PurchasePage() {
                   <div className="value">{formatPeso(settings?.ticket_price ?? 0)}</div>
                 </div>
                 {settings?.draw_at ? (
-                  <div className="ticket-stub">
+                  <div className="ticket-stub wide">
                     <div className="label">Draw date</div>
                     <div className="value" style={{ fontSize: '1.05rem', paddingTop: '0.4rem' }}>
                       {formatDateTime(settings.draw_at)}
@@ -63,19 +94,9 @@ export function PurchasePage() {
                   </div>
                 ) : null}
               </div>
-              {availability ? (
-                <div style={{ maxWidth: 560 }}>
-                  <CapacityBar
-                    dark
-                    sold={availability.sold}
-                    reserved={availability.reserved}
-                    capacity={availability.capacity}
-                  />
-                </div>
-              ) : null}
             </div>
             <div className="col-lg-5">
-              <div className="hero-panel">
+              <div className="hero-panel d-none d-lg-block">
                 <h2 className="h6 fw-bold mb-2 text-white">How it works</h2>
                 <ol className="hero-steps">
                   <li>Choose how many tickets you want.</li>
@@ -84,12 +105,21 @@ export function PurchasePage() {
                   <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
                 </ol>
               </div>
+              <details className="hero-panel d-lg-none">
+                <summary>How it works</summary>
+                <ol className="hero-steps">
+                  <li>Choose how many tickets you want.</li>
+                  <li>Send the exact total with GCash to the number on this page.</li>
+                  <li>Upload the screenshot of your GCash receipt.</li>
+                  <li>A staff member checks your payment. Your ticket numbers arrive by email after approval.</li>
+                </ol>
+              </details>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="container py-4 py-lg-5">
+      <section className="container py-4 py-lg-5 public-main">
         {needsSetup ? (
           <div className="card-clean p-4 mb-3" role="status">
             <h2 className="section-title mb-2">Database is not set up yet</h2>
@@ -156,33 +186,10 @@ export function PurchasePage() {
                 </p>
               </div>
 
-              {settings?.terms_text || settings?.prize_details ? (
-                <div className="card-clean p-4">
-                  <h2 className="section-title mb-3">Raffle details</h2>
-                  {settings?.prize_details ? (
-                    <>
-                      <h3 className="h6 fw-semibold">Prizes</h3>
-                      <p className="small text-secondary" style={{ whiteSpace: 'pre-line' }}>
-                        {settings.prize_details}
-                      </p>
-                    </>
-                  ) : null}
-                  {settings?.terms_text ? (
-                    <>
-                      <h3 className="h6 fw-semibold">Terms and draw</h3>
-                      <p className="small text-secondary mb-0" style={{ whiteSpace: 'pre-line' }}>
-                        {settings.terms_text}
-                      </p>
-                    </>
-                  ) : null}
-                  <p className="small text-secondary mt-3 mb-0">
-                    Questions? {settings?.organizer_contact_email || 'Contact the organizers.'}
-                  </p>
-                </div>
-              ) : null}
+              <div className="d-none d-lg-block">{raffleDetails}</div>
             </div>
 
-            <div className="col-lg-7">
+            <div className="col-lg-7" id="buy">
               {!settings ? (
                 <EmptyState title="Raffle settings are not ready" hint="The organizers have not published the details yet." />
               ) : !salesOpen ? (
@@ -208,10 +215,47 @@ export function PurchasePage() {
                   </p>
                 </div>
               )}
+              <div className="d-lg-none mt-4">{raffleDetails}</div>
             </div>
           </div>
         )}
       </section>
+      {canBuy && settings ? <MobileBuyBar price={settings.ticket_price} /> : null}
     </>
+  );
+}
+
+function salesOpenFlag(availability: { sales_status: string; available: number } | null): boolean {
+  return !!availability && availability.sales_status === 'OPEN' && availability.available > 0;
+}
+
+/** Phone-only bar that jumps to the form; it hides while the form is on screen. */
+function MobileBuyBar({ price }: { price: number }) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    const target = document.getElementById('buy');
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setHidden(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className={`mobile-cta d-lg-none ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden}>
+      <div className="small">
+        <div className="fw-bold">{formatPeso(price)} per ticket</div>
+        <div className="text-secondary">Pay by GCash, get numbers by email</div>
+      </div>
+      <a
+        href="#buy"
+        className="btn btn-primary fw-semibold px-4 text-nowrap"
+        tabIndex={hidden ? -1 : 0}
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('buy')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      >
+        Buy tickets
+      </a>
+    </div>
   );
 }

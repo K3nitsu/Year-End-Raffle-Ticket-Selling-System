@@ -2,10 +2,9 @@ export const TICKET_MIN = 751;
 export const TICKET_MAX = 875;
 export const TICKET_CAPACITY = TICKET_MAX - TICKET_MIN + 1; // 125
 
-export const PROGRAM = 'BSCpE';
-
-export const SECTIONS = ['Section 1-1', 'Section 1-2', 'Section 1-3', 'Section 2-1'] as const;
-export type Section = (typeof SECTIONS)[number];
+/** Public name of the event and raffle, used wherever the site names itself. */
+export const RAFFLE_NAME = 'MPC Year-End Convocation 2026';
+export const RAFFLE_SHORT_NAME = 'MPC Raffle';
 
 export const STAFF_ROLES = ['SUPER_ADMIN', 'APPROVAL_ADMIN', 'VIEW_ONLY_ADMIN'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
