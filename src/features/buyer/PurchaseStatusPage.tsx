@@ -5,6 +5,7 @@ import { formatDateTime } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
 import { StatusBadge, TicketChips } from '../../components/UI';
 import type { PurchaseStatusView } from '../../types';
+import { TopUpForm } from './TopUpForm';
 
 export function PurchaseStatusPage() {
   const [params, setParams] = useSearchParams();
@@ -116,9 +117,22 @@ export function PurchaseStatusPage() {
             </div>
           ) : null}
 
-          {result.status === 'PENDING' ? (
+          {result.status === 'PENDING' && Number(result.balance_due ?? 0) > 0 ? (
+            <TopUpForm
+              token={(params.get('token') ?? token).trim()}
+              balanceDue={Number(result.balance_due)}
+              dueAt={result.top_up_due_at ?? null}
+              onPaid={() => void lookup((params.get('token') ?? token).trim())}
+            />
+          ) : result.status === 'PENDING' ? (
             <div className="alert alert-warning small">
               Your screenshot is under manual verification. Ticket numbers are assigned after approval.
+            </div>
+          ) : null}
+          {result.status !== 'REJECTED' && Number(result.change_due ?? 0) > 0 ? (
+            <div className="alert alert-info small">
+              You paid {formatPeso(Number(result.change_due))} more than the total. Contact the SSC staff to get your
+              change.
             </div>
           ) : null}
           {result.status === 'REJECTED' ? (
@@ -134,6 +148,12 @@ export function PurchaseStatusPage() {
             <dd className="col-7 col-sm-8 fw-semibold">{result.quantity}</dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Amount</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{formatPeso(result.total_amount)}</dd>
+            {result.amount_paid != null ? (
+              <>
+                <dt className="col-5 col-sm-4 text-secondary fw-normal">Paid so far</dt>
+                <dd className="col-7 col-sm-8 fw-semibold">{formatPeso(Number(result.amount_paid))}</dd>
+              </>
+            ) : null}
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Submitted</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{formatDateTime(result.created_at)}</dd>
             {result.reviewed_at ? (

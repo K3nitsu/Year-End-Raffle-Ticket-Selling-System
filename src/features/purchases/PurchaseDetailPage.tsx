@@ -10,7 +10,7 @@ import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
 import { formatGcashReference } from '../../lib/gcashReference';
-import type { Purchase } from '../../types';
+import type { Purchase, PurchaseTopUp } from '../../types';
 
 export function PurchaseDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +19,7 @@ export function PurchaseDetailPage() {
   const [tickets, setTickets] = useState<number[]>([]);
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
+  const [topUps, setTopUps] = useState<PurchaseTopUp[]>([]);
   const [duplicateReference, setDuplicateReference] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +64,13 @@ export function PurchaseDetailPage() {
       .maybeSingle();
     setBan((banRow as { reason: string; banned_at: string } | null) ?? null);
 
+    const { data: topUpRows } = await supabase
+      .from('purchase_top_ups')
+      .select('*')
+      .eq('purchase_id', row.id)
+      .order('created_at');
+    setTopUps((topUpRows as PurchaseTopUp[] | null) ?? []);
+
     if (row.gcash_reference) {
       const { count } = await supabase
         .from('purchases')
@@ -90,6 +98,27 @@ export function PurchaseDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openTopUpProof = async (topUpId: string) => {
+    if (!purchase) return;
+    // Open the tab now (inside the click) so pop-up blockers allow it.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    const { data: signed, error: functionError } = await supabase.functions.invoke('get-payment-proof-url', {
+      body: { purchaseId: purchase.id, topUpId },
+    });
+    if (functionError || !signed?.url) {
+      tab?.close();
+      setError('That receipt could not be opened.');
+      return;
+    }
+    if (tab) tab.location.href = signed.url as string;
+    else window.open(signed.url as string, '_blank', 'noopener,noreferrer');
+  };
+
+  const paid = purchase?.amount_paid != null ? Number(purchase.amount_paid) : null;
+  const balanceDue = purchase && paid !== null ? Math.max(0, Math.round((Number(purchase.total_amount) - paid) * 100) / 100) : 0;
+  const changeDue = purchase && paid !== null ? Math.max(0, Math.round((paid - Number(purchase.total_amount)) * 100) / 100) : 0;
 
   const approve = async () => {
     if (!purchase) return;
@@ -243,6 +272,67 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
               <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
               <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
+              <dt className="col-5 text-secondary fw-normal">Amount on receipt</dt>
+              <dd className="col-7 fw-semibold">
+                {purchase.receipt_amount != null ? (
+                  <>
+                    {formatPeso(purchase.receipt_amount)}
+                    <div className="small text-secondary fw-normal">Read automatically. Confirm it on the screenshot.</div>
+                  </>
+                ) : (
+                  'Not recorded'
+                )}
+              </dd>
+              {paid !== null ? (
+                <>
+                  <dt className="col-5 text-secondary fw-normal">Paid in total</dt>
+                  <dd className="col-7 fw-semibold">
+                    {formatPeso(paid)}
+                    {balanceDue > 0 ? (
+                      <span className="badge text-bg-danger ms-2">Owes {formatPeso(balanceDue)}</span>
+                    ) : changeDue > 0 ? (
+                      <span className="badge text-bg-warning ms-2">Give {formatPeso(changeDue)} change</span>
+                    ) : (
+                      <span className="badge text-bg-success ms-2">Exact</span>
+                    )}
+                    {balanceDue > 0 && purchase.top_up_due_at ? (
+                      <div className="small text-secondary fw-normal">
+                        Must be paid by {formatDateTime(purchase.top_up_due_at)}. If not, the purchase becomes invalid
+                        and the email is banned.
+                      </div>
+                    ) : null}
+                    {purchase.unpaid_balance_banned_at ? (
+                      <div className="small text-danger fw-normal">
+                        Balance not paid in time. Email banned on {formatDateTime(purchase.unpaid_balance_banned_at)}.
+                      </div>
+                    ) : null}
+                  </dd>
+                </>
+              ) : null}
+              {topUps.length > 0 ? (
+                <>
+                  <dt className="col-5 text-secondary fw-normal">Extra receipts</dt>
+                  <dd className="col-7 fw-semibold">
+                    <ul className="list-unstyled mb-0">
+                      {topUps.map((item) => (
+                        <li key={item.id} className="mb-1">
+                          {formatPeso(item.amount)} {'\u00b7'}{' '}
+                          <span className="mono">{formatGcashReference(item.gcash_reference)}</span>
+                          {can(profile?.role, 'proof:view') ? (
+                            <button
+                              type="button"
+                              className="btn btn-link btn-sm p-0 ms-2 align-baseline"
+                              onClick={() => void openTopUpProof(item.id)}
+                            >
+                              View
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </>
+              ) : null}
               <dt className="col-5 text-secondary fw-normal">GCash Ref No.</dt>
               <dd className="col-7 fw-semibold">
                 {purchase.gcash_reference ? (
@@ -330,6 +420,16 @@ export function PurchaseDetailPage() {
                     {canRenew ? 'Renew it first, or reject it.' : 'A Super Admin can renew it, or you can reject it.'}
                   </InlineAlert>
                 ) : null}
+                {balanceDue > 0 ? (
+                  <InlineAlert tone="warning">
+                    The buyer still owes {formatPeso(balanceDue)}. Approval opens once the receipt for the rest is
+                    uploaded.
+                  </InlineAlert>
+                ) : changeDue > 0 ? (
+                  <InlineAlert tone="info">
+                    The buyer paid {formatPeso(changeDue)} too much. Give the change when they come to the SSC staff.
+                  </InlineAlert>
+                ) : null}
                 <div className="d-grid gap-2">
                   {expired ? (
                     canRenew ? (
@@ -338,7 +438,7 @@ export function PurchaseDetailPage() {
                       </button>
                     ) : null
                   ) : (
-                    <button className="btn btn-success" onClick={() => setShowApprove(true)} disabled={busy}>
+                    <button className="btn btn-success" onClick={() => setShowApprove(true)} disabled={busy || balanceDue > 0}>
                       {'\u2713'} Approve and assign {purchase.quantity} ticket{purchase.quantity === 1 ? '' : 's'}
                     </button>
                   )}

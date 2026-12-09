@@ -22,6 +22,10 @@ export function PurchasePage() {
         quantity: result.quantity ?? null,
         total: result.total_amount ?? null,
         expiresAt: result.reservation_expires_at ?? null,
+        paid: result.amount_paid ?? null,
+        balanceDue: result.balance_due ?? 0,
+        changeDue: result.change_due ?? 0,
+        topUpDueAt: result.top_up_due_at ?? null,
       },
     });
   };

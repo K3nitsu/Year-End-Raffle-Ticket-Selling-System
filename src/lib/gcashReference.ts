@@ -73,3 +73,42 @@ export function formatGcashReference(reference: string | null | undefined): stri
   }
   return reference;
 }
+
+const MONEY = /(?:₱|PHP|Php|P|£|€|F)?\s*([0-9OoSsIl]{1,3}(?:[,\s][0-9OoSsIl]{3})*|[0-9OoSsIl]+)[.,]([0-9Oo]{2})(?![0-9])/;
+
+function parseMoney(text: string): number | null {
+  const match = text.match(MONEY);
+  if (!match) return null;
+  const fix = (s: string) =>
+    s.replace(/[Oo]/g, '0').replace(/[Ss]/g, '5').replace(/[Il]/g, '1').replace(/[,\s]/g, '');
+  const whole = fix(match[1]);
+  const cents = fix(match[2]);
+  if (!/^[0-9]+$/.test(whole) || !/^[0-9]{2}$/.test(cents)) return null;
+  const value = Number(`${whole}.${cents}`);
+  return Number.isFinite(value) && value > 0 && value < 1_000_000 ? value : null;
+}
+
+/**
+ * Finds the amount paid on a GCash receipt: the "Amount" line (what the
+ * organizer receives) first, then "Total Amount Sent". Returns pesos, or null
+ * when it cannot be read.
+ */
+export function extractGcashAmount(ocrText: string): number | null {
+  if (!ocrText) return null;
+  const lines = ocrText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const labels = [/^amount\b/i, /total\s*amount(?:\s*sent|\s*paid)?/i, /\bamount\b/i];
+  for (const label of labels) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const found = lines[i].match(label);
+      if (!found || found.index === undefined) continue;
+      const after = lines[i].slice(found.index + found[0].length);
+      const value = parseMoney(after) ?? (after.replace(/[\s:₱P]/g, '') ? null : parseMoney(lines[i + 1] ?? ''));
+      if (value !== null) return value;
+    }
+  }
+  return null;
+}

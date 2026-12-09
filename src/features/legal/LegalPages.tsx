@@ -134,8 +134,21 @@ export function TermsPage() {
         <li>Pay only through GCash, to the number and account name shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
         <li>
-          The screenshot must show the whole receipt with the GCash Ref No. clearly visible. A receipt whose Ref No. is
-          missing, cropped or unreadable is not accepted, and each receipt can be used for only one purchase.
+          The screenshot must show the whole receipt with the GCash Ref No. and the amount clearly visible. A receipt
+          whose Ref No. or amount is missing, cropped or unreadable is not accepted, and each receipt can be used for
+          only one purchase.
+        </li>
+        <li>
+          <strong>If you pay less than the total,</strong> your purchase is saved but not approved. You must send the
+          remaining balance by GCash and upload that receipt from your status link
+          {hours ? ` within ${hours} hours` : ' before your reservation ends'}.{' '}
+          <strong>
+            If the balance is not paid in time, the purchase becomes invalid
+            and your email can no longer buy raffle tickets.
+          </strong>
+        </li>
+        <li>
+          If you pay more than the total, your purchase is accepted. Contact the SSC staff to collect your change.
         </li>
         <li>Payments sent to any other number or account are not our responsibility.</li>
       </ul>

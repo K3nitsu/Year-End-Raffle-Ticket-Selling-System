@@ -41,3 +41,24 @@ describe('GCash reference from OCR text', () => {
     expect(formatGcashReference('1029384756')).toBe('1029384756');
   });
 });
+
+import { extractGcashAmount } from './gcashReference';
+
+describe('GCash amount from OCR text', () => {
+  it('reads the Amount line, or Total Amount Sent', () => {
+    expect(extractGcashAmount('Amount 60.00\nTotal Amount Sent £60.00\nRef No. 6028 871 884223')).toBe(60);
+    expect(extractGcashAmount('Amount 20.00\nSend Money Fee 0.00\nTotal Amount Sent ₱ 20.00')).toBe(20);
+    expect(extractGcashAmount('Sent via GCash\nTotal Amount Sent ₱ 60.00')).toBe(60);
+  });
+
+  it('falls back to the Amount line and handles thousands and OCR slips', () => {
+    expect(extractGcashAmount('Amount PHP 1,000.00')).toBe(1000);
+    expect(extractGcashAmount('Amount 6O.00')).toBe(60);
+    expect(extractGcashAmount('Total Amount Sent\nP140.00')).toBe(140);
+  });
+
+  it('ignores phone numbers and dates without centavos', () => {
+    expect(extractGcashAmount('To +63 917 123 4567\nDec 10, 2026 12:41 AM')).toBeNull();
+    expect(extractGcashAmount('')).toBeNull();
+  });
+});

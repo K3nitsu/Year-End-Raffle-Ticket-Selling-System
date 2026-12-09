@@ -6,7 +6,7 @@ import { createPurchaseSchema, normalizePurchasePayload, type PurchaseFormValues
 import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
-import { readReceiptReference } from '../../lib/ocr';
+import { readReceipt } from '../../lib/ocr';
 import { formatGcashReference } from '../../lib/gcashReference';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
 
@@ -51,6 +51,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
   const [dragging, setDragging] = useState(false);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const [reference, setReference] = useState<string | null>(null);
+  const [receiptAmount, setReceiptAmount] = useState<number | null>(null);
   const [reading, setReading] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
   const readRun = useRef(0);
@@ -59,6 +60,22 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
   const quantity = Number.isInteger(rawQuantity) && rawQuantity >= 1 ? rawQuantity : 0;
   const unitPrice = Number(settings.ticket_price) || 0;
   const total = quantity >= 1 ? computeTotal(unitPrice, quantity) : 0;
+  // Compare in centavos to avoid floating-point surprises.
+  const amountMatches = receiptAmount !== null && Math.round(receiptAmount * 100) === Math.round(total * 100);
+  const paidQuantity =
+    receiptAmount !== null && unitPrice > 0 && Math.round(receiptAmount * 100) % Math.round(unitPrice * 100) === 0
+      ? Math.round(receiptAmount * 100) / Math.round(unitPrice * 100)
+      : null;
+  const canFixQuantity = paidQuantity !== null && paidQuantity >= 1 && paidQuantity <= maxQuantity && paidQuantity !== quantity;
+  const paidCents = receiptAmount === null ? 0 : Math.round(receiptAmount * 100);
+  const totalCents = Math.round(total * 100);
+  const balanceDue = receiptAmount !== null && paidCents < totalCents ? (totalCents - paidCents) / 100 : 0;
+  const changeDue = receiptAmount !== null && paidCents > totalCents ? (paidCents - totalCents) / 100 : 0;
+  // A receipt must cover at least one ticket.
+  const belowOneTicket = receiptAmount !== null && paidCents < Math.min(totalCents, Math.round(unitPrice * 100));
+  const topUpHours = availability.reservation_hours || settings.reservation_hours || 24;
+  const [shortAck, setShortAck] = useState(false);
+  const [shortAckError, setShortAckError] = useState(false);
 
   useEffect(() => {
     if (!file) {
@@ -74,7 +91,10 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     const run = ++readRun.current;
     setFile(next);
     setReference(null);
+    setReceiptAmount(null);
     setServerError(null);
+    setShortAck(false);
+    setShortAckError(false);
     const problem = next ? validateProofFile(next) : null;
     setFileError(problem);
     if (!next || problem) return;
@@ -89,16 +109,21 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     setReading(true);
     setReadProgress(0);
     try {
-      const result = await readReceiptReference(next, (fraction) => {
+      const result = await readReceipt(next, (fraction) => {
         if (run === readRun.current) setReadProgress(fraction);
       });
       if (run !== readRun.current) return;
-      if (result.reference) {
-        setReference(result.reference);
-      } else {
+      if (!result.reference) {
         setFileError(
           'We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped, with the Ref No. clearly visible. If it still fails, you can buy in person at the SSC Office.',
         );
+      } else if (result.amount === null) {
+        setFileError(
+          'We could not read the amount in this screenshot. Upload the full receipt, not cropped, with the amount clearly visible. If it still fails, you can buy in person at the SSC Office.',
+        );
+      } else {
+        setReference(result.reference);
+        setReceiptAmount(result.amount);
       }
     } catch {
       if (run === readRun.current) {
@@ -128,10 +153,20 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       return;
     }
     if (reading) return;
-    if (!reference) {
+    if (!reference || receiptAmount === null) {
       setFileError(
-        'We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped, with the Ref No. clearly visible.',
+        'We could not read the GCash Ref No. and amount in this screenshot. Upload the full receipt, not cropped.',
       );
+      return;
+    }
+    if (belowOneTicket) {
+      setServerError(
+        `Your receipt shows ${formatPeso(receiptAmount)}, which is less than the price of one ticket (${formatPeso(unitPrice)}).`,
+      );
+      return;
+    }
+    if (balanceDue > 0 && !shortAck) {
+      setShortAckError(true);
       return;
     }
     const realType = await sniffImageType(file);
@@ -160,6 +195,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       p_full_name: payload.fullName,
       p_quantity: payload.quantity,
       p_gcash_reference: reference,
+      p_receipt_amount: receiptAmount,
       p_payment_proof_path: path,
       p_idempotency_key: idempotencyKey.current,
     });
@@ -180,6 +216,8 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     reset();
     setFile(null);
     setReference(null);
+    setReceiptAmount(null);
+    setShortAck(false);
     onSubmitted(result);
   };
 
@@ -346,23 +384,110 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
           <div className="ocr-status" role="status">
             <span className="spinner-border spinner-border-sm" aria-hidden="true" />
             <span>
-              Checking your receipt for the GCash Ref No.{'\u2026'}
+              Checking your receipt for the Ref No. and amount{'\u2026'}
               {readProgress > 0 ? ` ${Math.round(readProgress * 100)}%` : ''}
             </span>
           </div>
-        ) : reference && !fileError ? (
-          <div className="ocr-status ok" role="status">
-            <span aria-hidden="true">{'\u2713'}</span>
-            <span>
-              GCash Ref No. found: <strong className="mono">{formatGcashReference(reference)}</strong>
-            </span>
-          </div>
+        ) : reference && receiptAmount !== null && !fileError ? (
+          <>
+            <div className="ocr-status ok" role="status">
+              <span aria-hidden="true">{'\u2713'}</span>
+              <span>
+                GCash Ref No. found: <strong className="mono">{formatGcashReference(reference)}</strong>
+              </span>
+            </div>
+            {amountMatches ? (
+              <div className="ocr-status ok" role="status">
+                <span aria-hidden="true">{'\u2713'}</span>
+                <span>
+                  Amount paid: <strong>{formatPeso(receiptAmount)}</strong> {'\u00b7'} matches {quantity} ticket(s)
+                </span>
+              </div>
+            ) : belowOneTicket ? (
+              <div className="ocr-status bad" role="alert">
+                <span aria-hidden="true">{'\u2715'}</span>
+                <span>
+                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>, which is less than one ticket (
+                  {formatPeso(unitPrice)}). Pay at least one ticket and upload that receipt.
+                </span>
+              </div>
+            ) : balanceDue > 0 ? (
+              <div className="ocr-status warn" role="alert">
+                <span aria-hidden="true">!</span>
+                <span>
+                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>, but {quantity} ticket(s) cost{' '}
+                  <strong>{formatPeso(total)}</strong>. You still owe <strong>{formatPeso(balanceDue)}</strong>.
+                  {canFixQuantity ? (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-light ms-1"
+                        onClick={() => setValue('quantity', paidQuantity, { shouldValidate: true, shouldDirty: true })}
+                      >
+                        Change to {paidQuantity} ticket(s)
+                      </button>
+                    </>
+                  ) : null}
+                  <span className="d-block mt-1">
+                    {canFixQuantity ? 'Or submit now, ' : 'Submit now, '}then send the remaining{' '}
+                    {formatPeso(balanceDue)} by GCash and upload that receipt from your status link within{' '}
+                    {topUpHours} hour{topUpHours === 1 ? '' : 's'}.
+                  </span>
+                </span>
+              </div>
+            ) : (
+              <div className="ocr-status warn" role="status">
+                <span aria-hidden="true">!</span>
+                <span>
+                  Your receipt shows <strong>{formatPeso(receiptAmount)}</strong>,{' '}
+                  <strong>{formatPeso(changeDue)}</strong> more than the {formatPeso(total)} total. You can submit.
+                  Contact the SSC staff to get your {formatPeso(changeDue)} change.
+                  {canFixQuantity ? (
+                    <>
+                      {' '}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-light ms-1"
+                        onClick={() => setValue('quantity', paidQuantity, { shouldValidate: true, shouldDirty: true })}
+                      >
+                        Change to {paidQuantity} ticket(s) instead
+                      </button>
+                    </>
+                  ) : null}
+                </span>
+              </div>
+            )}
+          </>
         ) : null}
         <div className="form-text">
-          Upload the whole receipt. The Ref No. must be clearly visible. A receipt that was already used cannot be used
-          again.
+          Upload the whole receipt. The Ref No. and amount must be clearly visible. A receipt that was already used
+          cannot be used again.
         </div>
       </div>
+
+      {balanceDue > 0 && !belowOneTicket ? (
+        <div className="form-check mb-3 short-ack">
+          <input
+            className={`form-check-input ${shortAckError ? 'is-invalid' : ''}`}
+            type="checkbox"
+            id="shortAck"
+            checked={shortAck}
+            onChange={(event) => {
+              setShortAck(event.target.checked);
+              if (event.target.checked) setShortAckError(false);
+            }}
+          />
+          <label className="form-check-label small" htmlFor="shortAck">
+            I will send the remaining <strong>{formatPeso(balanceDue)}</strong> and upload that receipt within{' '}
+            {topUpHours} hour{topUpHours === 1 ? '' : 's'}. I understand that if I do not, this purchase becomes
+            invalid and my email can no longer buy raffle tickets.
+          </label>
+          {shortAckError ? (
+            <div className="invalid-feedback d-block">Confirm that you will pay the remaining balance.</div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="form-check mb-4">
         <input
@@ -372,7 +497,8 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
           {...register('paymentConfirmed')}
         />
         <label className="form-check-label small" htmlFor="paymentConfirmed">
-          I have paid <strong>{formatPeso(total)}</strong> through GCash and uploaded the correct screenshot.
+          I have paid <strong>{formatPeso(receiptAmount ?? total)}</strong> through GCash and uploaded the correct
+          screenshot.
         </label>
         {errors.paymentConfirmed ? (
           <div className="invalid-feedback d-block">{errors.paymentConfirmed.message}</div>
@@ -402,12 +528,14 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         ) : null}
       </div>
 
-      <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting || reading}>
+      <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting || reading || belowOneTicket}>
         {isSubmitting ? (
           <>
             <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
             Submitting{'…'}
           </>
+        ) : balanceDue > 0 ? (
+          `Submit and pay the remaining ${formatPeso(balanceDue)} next`
         ) : (
           `Submit purchase for review · ${formatPeso(total)}`
         )}

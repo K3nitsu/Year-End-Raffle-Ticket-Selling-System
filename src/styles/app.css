@@ -1089,3 +1089,29 @@ details.hero-panel[open] summary {
   background: #ecfdf3;
   color: #065f46;
 }
+.ocr-status.warn {
+  align-items: flex-start;
+  background: #fffbeb;
+  color: #92400e;
+}
+.ocr-status.warn > span:first-child,
+.ocr-status.bad > span:first-child {
+  font-weight: 700;
+}
+.topup-card {
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+}
+.short-ack {
+  padding: 0.65rem 0.75rem 0.65rem 2.25rem;
+  border-radius: 0.6rem;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+.ocr-status.bad {
+  background: #fef2f2;
+  color: #991b1b;
+}
