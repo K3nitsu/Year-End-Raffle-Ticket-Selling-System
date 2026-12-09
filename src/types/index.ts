@@ -53,10 +53,6 @@ export interface RaffleSettings {
   maya_number?: string;
   maya_account_name?: string;
   maya_qr_path?: string | null;
-  bank_name?: string;
-  bank_account_number?: string;
-  bank_account_name?: string;
-  bank_qr_path?: string | null;
   ticket_price: number;
   reservation_hours: number;
   sales_status: SalesStatus;

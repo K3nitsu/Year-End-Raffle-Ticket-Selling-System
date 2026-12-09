@@ -114,16 +114,15 @@ export function extractGcashAmount(ocrText: string): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// Other payment apps (Maya, bank transfer / InstaPay)
+// Maya
 // ---------------------------------------------------------------------------
 
-export type PaymentMethod = 'GCASH' | 'MAYA' | 'BANK';
+export type PaymentMethod = 'GCASH' | 'MAYA';
 
 /** Same rules as fn_payment_reference_valid() in the database. */
 export const PAYMENT_REFERENCE_PATTERNS: Record<PaymentMethod, RegExp> = {
   GCASH: GCASH_REFERENCE_PATTERN,
   MAYA: /^[A-Z0-9]{8,20}$/,
-  BANK: /^[A-Z0-9]{6,32}$/,
 };
 
 const OTHER_LABEL =
@@ -169,11 +168,11 @@ export function extractPaymentReference(ocrText: string, method: PaymentMethod):
   return null;
 }
 
-/** Finds the amount paid on a receipt from any of the supported apps. */
+/** Finds the amount paid on a GCash or Maya receipt. */
 export function extractPaymentAmount(ocrText: string): number | null {
   const amount = extractGcashAmount(ocrText);
   if (amount !== null || !ocrText) return amount;
-  // Some bank receipts only say "Total" or "Transfer amount".
+  // Some receipts only say "Total".
   const lines = ocrText
     .split(/\r?\n/)
     .map((line) => line.trim())

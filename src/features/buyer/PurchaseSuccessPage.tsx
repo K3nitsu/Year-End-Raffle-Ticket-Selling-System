@@ -61,7 +61,7 @@ export function PurchaseSuccessPage() {
           <div className="topup-card mb-3" role="alert">
             <h2 className="h6 fw-bold mb-1">You still owe {formatPeso(state.balanceDue ?? 0)}</h2>
             <p className="small mb-2">
-              Send the remaining {formatPeso(state.balanceDue ?? 0)} by GCash, Maya or bank transfer, then open your status link and upload
+              Send the remaining {formatPeso(state.balanceDue ?? 0)} by GCash or Maya, then open your status link and upload
               that receipt
               {state.topUpDueAt ? (
                 <>

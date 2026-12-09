@@ -125,7 +125,7 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
     <div className="topup-card mb-4">
       <h3 className="h6 fw-bold mb-1">Pay the remaining {formatPeso(balanceDue)}</h3>
       <p className="small mb-3">
-        Send {formatPeso(balanceDue)} by any payment app below, then upload that receipt here
+        Send {formatPeso(balanceDue)} by GCash or Maya, then upload that receipt here
         {dueAt ? (
           <>
             {' '}
@@ -162,7 +162,6 @@ export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props)
         <div className="copy-row mb-3">
           <div>
             <div className="small">
-              {account.bankName ? `${account.bankName} \u00b7 ` : ''}
               {account.numberLabel}
             </div>
             <div className="fw-bold mono">{account.number}</div>

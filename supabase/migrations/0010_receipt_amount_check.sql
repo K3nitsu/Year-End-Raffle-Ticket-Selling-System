@@ -1,5 +1,5 @@
 -- 0010_receipt_amount_check.sql
--- Online payments: GCash, Maya and bank transfer (InstaPay).
+-- Online payments: GCash and Maya.
 --  * Each method has its own account details in raffle_settings; a method is
 --    offered to buyers only when its account number is filled in.
 --  * Every purchase and top-up records the method and the reference number
@@ -24,17 +24,13 @@
 alter table public.raffle_settings add column if not exists maya_number text not null default '';
 alter table public.raffle_settings add column if not exists maya_account_name text not null default '';
 alter table public.raffle_settings add column if not exists maya_qr_path text;
-alter table public.raffle_settings add column if not exists bank_name text not null default '';
-alter table public.raffle_settings add column if not exists bank_account_number text not null default '';
-alter table public.raffle_settings add column if not exists bank_account_name text not null default '';
-alter table public.raffle_settings add column if not exists bank_qr_path text;
 
 alter table public.purchases add column if not exists payment_method text not null default 'GCASH';
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'purchases_payment_method_check') then
     alter table public.purchases
-      add constraint purchases_payment_method_check check (payment_method in ('GCASH', 'MAYA', 'BANK'));
+      add constraint purchases_payment_method_check check (payment_method in ('GCASH', 'MAYA'));
   end if;
 end;
 $$;
@@ -54,7 +50,7 @@ create table if not exists public.purchase_top_ups (
   amount numeric(10, 2) not null,
   created_at timestamptz not null default now(),
   constraint purchase_top_ups_amount_positive check (amount > 0),
-  constraint purchase_top_ups_method_check check (payment_method in ('GCASH', 'MAYA', 'BANK')),
+  constraint purchase_top_ups_method_check check (payment_method in ('GCASH', 'MAYA')),
   constraint purchase_top_ups_reference_format check (gcash_reference ~ '^[A-Z0-9]{6,32}$')
 );
 
@@ -86,7 +82,6 @@ as $$
   select case p_method
     when 'GCASH' then coalesce(p_reference, '') ~ '^[0-9]{10,13}$'
     when 'MAYA' then coalesce(p_reference, '') ~ '^[A-Z0-9]{8,20}$'
-    when 'BANK' then coalesce(p_reference, '') ~ '^[A-Z0-9]{6,32}$'
     else false
   end;
 $$;
@@ -103,7 +98,6 @@ as $$
     select case p_method
       when 'GCASH' then btrim(s.gcash_number) <> ''
       when 'MAYA' then btrim(s.maya_number) <> ''
-      when 'BANK' then btrim(s.bank_account_number) <> ''
       else false
     end
     from public.raffle_settings s where s.id = 1
@@ -730,7 +724,7 @@ grant execute on function public.get_purchase_status(text) to anon, authenticate
 
 
 -- ---------------------------------------------------------------------------
--- Settings: Maya and bank accounts. Sales can open with any one method set.
+-- Settings: Maya account. Sales can open with either method set.
 -- ---------------------------------------------------------------------------
 create or replace function public.update_raffle_settings(p_patch jsonb)
 returns public.raffle_settings
@@ -767,10 +761,6 @@ begin
     maya_number = coalesce(btrim(p_patch ->> 'maya_number'), maya_number),
     maya_account_name = coalesce(btrim(p_patch ->> 'maya_account_name'), maya_account_name),
     maya_qr_path = case when p_patch ? 'maya_qr_path' then p_patch ->> 'maya_qr_path' else maya_qr_path end,
-    bank_name = coalesce(btrim(p_patch ->> 'bank_name'), bank_name),
-    bank_account_number = coalesce(btrim(p_patch ->> 'bank_account_number'), bank_account_number),
-    bank_account_name = coalesce(btrim(p_patch ->> 'bank_account_name'), bank_account_name),
-    bank_qr_path = case when p_patch ? 'bank_qr_path' then p_patch ->> 'bank_qr_path' else bank_qr_path end,
     ticket_price = case when p_patch ? 'ticket_price' then (p_patch ->> 'ticket_price')::numeric else ticket_price end,
     reservation_hours = case when p_patch ? 'reservation_hours' then (p_patch ->> 'reservation_hours')::integer else reservation_hours end,
     send_rejection_emails = case when p_patch ? 'send_rejection_emails' then (p_patch ->> 'send_rejection_emails')::boolean else send_rejection_emails end,
@@ -782,14 +772,14 @@ begin
 
   if v_row.sales_status = 'OPEN' and (
     v_row.ticket_price <= 0
-    or (btrim(v_row.gcash_number) = '' and btrim(v_row.maya_number) = '' and btrim(v_row.bank_account_number) = '')
+    or (btrim(v_row.gcash_number) = '' and btrim(v_row.maya_number) = '')
   ) then
-    raise exception 'Set a ticket price above 0 and at least one payment account (GCash, Maya or bank) before opening sales.'
+    raise exception 'Set a ticket price above 0 and a GCash or Maya account before opening sales.'
       using errcode = 'P0001';
   end if;
 
-  -- Each QR image must be one the staff uploaded to the public assets bucket.
-  if coalesce(v_row.maya_qr_path, '') ~ '[^A-Za-z0-9._/-]' or coalesce(v_row.bank_qr_path, '') ~ '[^A-Za-z0-9._/-]' then
+  -- The QR image must be one the staff uploaded to the public assets bucket.
+  if coalesce(v_row.maya_qr_path, '') ~ '[^A-Za-z0-9._/-]' then
     raise exception 'One of the setting values is not valid.' using errcode = '22023';
   end if;
 

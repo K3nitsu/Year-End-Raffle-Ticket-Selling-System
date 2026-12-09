@@ -227,7 +227,7 @@ begin
     raise exception 'FAIL: buyer whose short reservation expired was not banned';
   end if;
 
-  -- Maya and bank transfer: only when their accounts are set.
+  -- Maya: only when its account is set.
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   begin
     perform public.create_purchase('m@example.com', 'Smoke M', 1, 'A1B2C3D4E5F6', '2026-12/smoke-m.png', 'smoke-key-m0', 50, 'MAYA');
@@ -235,7 +235,7 @@ begin
   exception when others then
     if sqlerrm <> 'Choose a payment method that is offered on this page.' then raise exception 'FAIL: unexpected method message: %', sqlerrm; end if;
   end;
-  perform public.update_raffle_settings('{"maya_number": "0918 000 0000", "maya_account_name": "MPC SSC", "bank_name": "BPI", "bank_account_number": "1234 5678 90", "bank_account_name": "MPC SSC"}');
+  perform public.update_raffle_settings('{"maya_number": "0918 000 0000", "maya_account_name": "MPC SSC"}');
   begin
     perform public.create_purchase('m@example.com', 'Smoke M', 1, '12345', '2026-12/smoke-m.png', 'smoke-key-m1', 50, 'MAYA');
     raise exception 'FAIL: short Maya reference accepted';
@@ -246,20 +246,27 @@ begin
   if (select payment_method || ':' || gcash_reference from public.purchases where id = (v_c ->> 'purchase_id')::uuid) <> 'MAYA:A1B2C3D4E5F6' then
     raise exception 'FAIL: Maya method/reference not stored';
   end if;
-  -- The rest can come from another app (bank transfer here).
-  v_r := public.submit_top_up(v_c ->> 'status_token', 'BPI-20261209-0042', '2026-12/smoke-m2.png', 50, 'BANK');
-  if (v_r ->> 'balance_due')::numeric <> 0 then raise exception 'FAIL: bank top-up did not pay the balance: %', v_r; end if;
-  if (select payment_method from public.purchase_top_ups where purchase_id = (v_c ->> 'purchase_id')::uuid) <> 'BANK' then
+  -- The rest can come from the other app (GCash here).
+  v_r := public.submit_top_up(v_c ->> 'status_token', '1029384756050', '2026-12/smoke-m2.png', 50, 'GCASH');
+  if (v_r ->> 'balance_due')::numeric <> 0 then raise exception 'FAIL: GCash top-up did not pay the balance: %', v_r; end if;
+  if (select payment_method from public.purchase_top_ups where purchase_id = (v_c ->> 'purchase_id')::uuid) <> 'GCASH' then
     raise exception 'FAIL: top-up method not stored';
   end if;
   begin
-    perform public.create_purchase('k@example.com', 'Smoke K', 1, 'BPI202612090042', '2026-12/smoke-k.png', 'smoke-key-k', 50, 'BANK');
-    raise exception 'FAIL: bank reference reused';
+    perform public.create_purchase('k@example.com', 'Smoke K', 1, '1029 384 756050', '2026-12/smoke-k.png', 'smoke-key-k', 50, 'GCASH');
+    raise exception 'FAIL: top-up reference reused';
   exception when others then
-    if sqlerrm not like 'This receipt (reference number) was already used%' then raise exception 'FAIL: unexpected bank reuse message: %', sqlerrm; end if;
+    if sqlerrm not like 'This receipt (reference number) was already used%' then raise exception 'FAIL: unexpected reuse message: %', sqlerrm; end if;
   end;
   -- Sales can stay open with GCash off as long as another method is set.
   perform public.update_raffle_settings('{"gcash_number": ""}');
+  -- A method that was never set up is refused.
+  begin
+    perform public.create_purchase('k@example.com', 'Smoke K', 1, '1029384756098', '2026-12/smoke-k.png', 'smoke-key-k1', 50, 'BANK');
+    raise exception 'FAIL: an unknown payment method was accepted';
+  exception when others then
+    if sqlerrm <> 'Choose a payment method that is offered on this page.' then raise exception 'FAIL: unexpected unknown-method message: %', sqlerrm; end if;
+  end;
   begin
     perform public.create_purchase('k@example.com', 'Smoke K', 1, '1029384756099', '2026-12/smoke-k.png', 'smoke-key-k2', 50, 'GCASH');
     raise exception 'FAIL: GCash accepted after it was switched off';

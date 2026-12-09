@@ -16,9 +16,6 @@ type FormState = {
   gcash_account_name: string;
   maya_number: string;
   maya_account_name: string;
-  bank_name: string;
-  bank_account_number: string;
-  bank_account_name: string;
   payment_instructions: string;
   ticket_price: string;
   reservation_hours: string;
@@ -37,9 +34,6 @@ const EMPTY: FormState = {
   gcash_account_name: '',
   maya_number: '',
   maya_account_name: '',
-  bank_name: '',
-  bank_account_number: '',
-  bank_account_name: '',
   payment_instructions: '',
   ticket_price: '0',
   reservation_hours: '24',
@@ -47,8 +41,8 @@ const EMPTY: FormState = {
   allow_viewer_proof_access: false,
 };
 
-type QrKey = 'gcash' | 'maya' | 'bank';
-const QR_LABELS: Record<QrKey, string> = { gcash: 'GCash', maya: 'Maya', bank: 'bank' };
+type QrKey = 'gcash' | 'maya';
+const QR_LABELS: Record<QrKey, string> = { gcash: 'GCash', maya: 'Maya' };
 
 function toLocalInput(value: string | null): string {
   if (!value) return '';
@@ -86,9 +80,6 @@ export function SettingsPage() {
         gcash_account_name: row.gcash_account_name,
         maya_number: row.maya_number ?? '',
         maya_account_name: row.maya_account_name ?? '',
-        bank_name: row.bank_name ?? '',
-        bank_account_number: row.bank_account_number ?? '',
-        bank_account_name: row.bank_account_name ?? '',
         payment_instructions: row.payment_instructions,
         ticket_price: String(row.ticket_price ?? 0),
         reservation_hours: String(row.reservation_hours ?? 24),
@@ -122,9 +113,9 @@ export function SettingsPage() {
       setError('Reservation hold must be a whole number of hours from 1 to 720.');
       return;
     }
-    const anyAccount = [form.gcash_number, form.maya_number, form.bank_account_number].some((value) => value.trim());
+    const anyAccount = [form.gcash_number, form.maya_number].some((value) => value.trim());
     if (settings?.sales_status === 'OPEN' && (price <= 0 || !anyAccount)) {
-      setError('Sales are open, so the ticket price must be above 0 and at least one payment account (GCash, Maya or bank) must be set.');
+      setError('Sales are open, so the ticket price must be above 0 and a GCash or Maya number must be set.');
       return;
     }
     if (form.organizer_contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.organizer_contact_email.trim())) {
@@ -166,9 +157,6 @@ export function SettingsPage() {
         gcash_account_name: form.gcash_account_name,
         maya_number: form.maya_number,
         maya_account_name: form.maya_account_name,
-        bank_name: form.bank_name,
-        bank_account_number: form.bank_account_number,
-        bank_account_name: form.bank_account_name,
         payment_instructions: form.payment_instructions,
         ticket_price: price,
         reservation_hours: hours,
@@ -206,7 +194,6 @@ export function SettingsPage() {
   const qrUrls: Record<QrKey, string | null> = {
     gcash: publicAssetUrl(settings?.gcash_qr_path),
     maya: publicAssetUrl(settings?.maya_qr_path),
-    bank: publicAssetUrl(settings?.bank_qr_path),
   };
   const qrInput = (key: QrKey) => (
     <>
@@ -349,12 +336,6 @@ export function SettingsPage() {
             {field('maya-number', 'Maya number', 'maya_number')}
             {field('maya-name', 'Account name', 'maya_account_name')}
             {qrInput('maya')}
-            <hr />
-            <h3 className="h6 fw-bold">Bank transfer (InstaPay)</h3>
-            {field('bank-name', 'Bank', 'bank_name', 'For example BPI, BDO, Landbank.')}
-            {field('bank-number', 'Account number', 'bank_account_number')}
-            {field('bank-account-name', 'Account name', 'bank_account_name')}
-            {qrInput('bank')}
             <hr />
             <div className="mb-0">
               <label className="form-label small fw-semibold" htmlFor="instructions">

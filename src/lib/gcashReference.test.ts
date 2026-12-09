@@ -69,25 +69,19 @@ describe('GCash amount from OCR text', () => {
   });
 });
 
-describe('Maya and bank references from OCR text', () => {
+describe('Maya references from OCR text', () => {
   it('reads a Maya Reference ID in groups of four', () => {
     expect(extractPaymentReference('Sent money\nReference ID 1A2B 3C4D 5E6F\nDec 9, 2026', 'MAYA')).toBe('1A2B3C4D5E6F');
     expect(extractPaymentReference('Reference ID\n8F21 A0C3 77D1', 'MAYA')).toBe('8F21A0C377D1');
     expect(extractPaymentReference('Reference ID 8F21 AOC3 77D1', 'MAYA')).toBe('8F21A0C377D1');
   });
 
-  it('reads bank and InstaPay reference numbers', () => {
-    expect(extractPaymentReference('InstaPay Transfer\nReference No.: BPI-20261209-0042', 'BANK')).toBe('BPI202612090042');
-    expect(extractPaymentReference('Transaction ID 260012345678 Successful', 'BANK')).toBe('260012345678');
-    expect(extractPaymentReference('Trace No.\n004512', 'BANK')).toBe('004512');
-  });
-
   it('returns null without a readable reference', () => {
     expect(extractPaymentReference('Reference ID\nPending', 'MAYA')).toBeNull();
-    expect(extractPaymentReference('Amount PHP 60.00', 'BANK')).toBeNull();
+    expect(extractPaymentReference('Amount PHP 60.00', 'MAYA')).toBeNull();
   });
 
-  it('reads Total on bank receipts', () => {
+  it('reads a Total line when there is no Amount line', () => {
     expect(extractPaymentAmount('Transfer to MPC SSC\nTotal PHP 1,250.00')).toBe(1250);
     expect(extractPaymentAmount('Amount ₱60.00\nFee ₱0.00')).toBe(60);
   });

@@ -242,7 +242,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your tickets</h2>
-      <p className="small text-secondary mb-4">No account needed. Pay online, then upload your receipt.</p>
+      <p className="small text-secondary mb-4">No account needed. Pay with GCash or Maya, then upload your receipt.</p>
 
       {serverError ? (
         <div className="alert alert-danger small py-2" role="alert">
@@ -365,7 +365,6 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
             {accounts.map((item) => (
               <option key={item.method} value={item.method}>
                 {item.label}
-                {item.bankName ? ` (${item.bankName})` : ''}
               </option>
             ))}
           </select>
@@ -471,7 +470,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
                   ) : null}
                   <span className="d-block mt-1">
                     {canFixQuantity ? 'Or submit now, ' : 'Submit now, '}then send the remaining{' '}
-                    {formatPeso(balanceDue)} (by any of the payment apps above) and upload that receipt from your status link within{' '}
+                    {formatPeso(balanceDue)} by GCash or Maya and upload that receipt from your status link within{' '}
                     {topUpHours} hour{topUpHours === 1 ? '' : 's'}.
                   </span>
                 </span>

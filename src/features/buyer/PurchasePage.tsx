@@ -82,7 +82,7 @@ export function PurchasePage() {
               <h1>{settings?.raffle_title || RAFFLE_NAME}</h1>
               <p className="text-white-50 mt-3 mb-4" style={{ maxWidth: '50ch' }}>
                 {settings?.raffle_description ||
-                  'One ticket, one chance. Pay online (GCash, Maya or bank transfer), upload your proof, and a staff member will verify your purchase.'}
+                  'One ticket, one chance. Pay with GCash or Maya, upload your proof, and a staff member will verify your purchase.'}
               </p>
               <div className="d-flex flex-wrap gap-3 mb-4 hero-stats">
                 <div className="ticket-stub">
@@ -137,7 +137,7 @@ export function PurchasePage() {
               <code>supabase/apply_all.sql</code> from this repository.
             </p>
             <p className="small text-secondary mb-0">
-              After that, reload this page. Then set the payment accounts (GCash, Maya or bank), price, terms and draw date in{' '}
+              After that, reload this page. Then set the GCash or Maya account, price, terms and draw date in{' '}
               <strong>Raffle settings</strong> and open ticket sales.
             </p>
           </div>
@@ -176,18 +176,10 @@ export function PurchasePage() {
                   <div className="qr-frame mb-3">
                     <img src={qrUrl} alt={`${account.label} payment QR code`} />
                   </div>
-                ) : account.method === 'BANK' ? null : (
+                ) : (
                   <p className="small text-secondary">No {account.label} QR image has been set yet.</p>
                 )}
                 <div className="mb-3">
-                  {account?.bankName ? (
-                    <div className="copy-row">
-                      <div>
-                        <div className="small text-secondary">Bank</div>
-                        <div className="fw-semibold">{account.bankName}</div>
-                      </div>
-                    </div>
-                  ) : null}
                   <div className="copy-row">
                     <div>
                       <div className="small text-secondary">{account?.numberLabel ?? 'Account number'}</div>
@@ -280,7 +272,7 @@ function MobileBuyBar({ price }: { price: number }) {
     <div className={`mobile-cta d-lg-none ${hidden ? 'is-hidden' : ''}`} aria-hidden={hidden}>
       <div className="small">
         <div className="fw-bold">{formatPeso(price)} per ticket</div>
-        <div className="text-secondary">Pay online, get numbers by email</div>
+        <div className="text-secondary">Pay by GCash or Maya, get numbers by email</div>
       </div>
       <a
         href="#buy"

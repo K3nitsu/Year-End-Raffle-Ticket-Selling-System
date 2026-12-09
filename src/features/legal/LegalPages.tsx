@@ -58,7 +58,7 @@ export function PrivacyPage() {
       <ul>
         <li>Your full name and email address.</li>
         <li>How many tickets you request and the ticket numbers you receive.</li>
-        <li>The payment app you used (GCash, Maya or bank transfer) and the reference number on your receipt, which the website reads from your screenshot.</li>
+        <li>The payment app you used (GCash or Maya) and the reference number on your receipt, which the website reads from your screenshot.</li>
         <li>
           The screenshot of your payment receipt. It may show your account name, part of your mobile number, the amount
           and the date.
@@ -131,16 +131,16 @@ export function TermsPage() {
       <h2 className="h5 fw-bold mt-4">2. Price and payment</h2>
       <ul>
         <li>Each ticket costs {price}.</li>
-        <li>Pay only through GCash, Maya or bank transfer (InstaPay), to the accounts shown on the buying page.</li>
+        <li>Pay only through GCash or Maya, to the accounts shown on the buying page.</li>
         <li>Send the exact total for the number of tickets you request, then upload a clear screenshot of the receipt.</li>
         <li>
-          The screenshot must show the whole receipt with the reference number (GCash Ref No., Maya Reference ID or bank reference number) and the amount clearly visible. A receipt
+          The screenshot must show the whole receipt with the reference number (GCash Ref No. or Maya Reference ID) and the amount clearly visible. A receipt
           whose Ref No. or amount is missing, cropped or unreadable is not accepted, and each receipt can be used for
           only one purchase.
         </li>
         <li>
           <strong>If you pay less than the total,</strong> your purchase is saved but not approved. You must send the
-          remaining balance by any of these methods and upload that receipt from your status link
+          remaining balance by GCash or Maya and upload that receipt from your status link
           {hours ? ` within ${hours} hours` : ' before your reservation ends'}.{' '}
           <strong>
             If the balance is not paid in time, the purchase becomes invalid
