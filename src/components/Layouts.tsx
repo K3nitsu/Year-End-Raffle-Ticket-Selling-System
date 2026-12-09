@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { can } from '../lib/permissions';
 import { BRAND_NAME, RAFFLE_NAME, ROLE_LABELS } from '../lib/constants';
@@ -7,6 +7,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { SetupNotice } from './UI';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
+  const location = useLocation();
   return (
     <div className="d-flex flex-column min-vh-100">
       <a className="skip-link" href="#main">
@@ -29,7 +30,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main id="main" className="flex-grow-1">
-        {isSupabaseConfigured ? children : <SetupNotice />}
+        {/* key: each page change replays the page fade. */}
+        <div key={location.pathname} className="page-fade">
+          {isSupabaseConfigured ? children : <SetupNotice />}
+        </div>
       </main>
       <footer className="border-top bg-white py-3">
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
@@ -64,6 +68,7 @@ const NAV_ITEMS = [
 export function AdminLayout() {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   if (!profile) return null;
 
@@ -120,7 +125,9 @@ export function AdminLayout() {
         </div>
       </aside>
       <main id="main" className="admin-main">
-        <Outlet />
+        <div key={location.pathname} className="page-fade">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

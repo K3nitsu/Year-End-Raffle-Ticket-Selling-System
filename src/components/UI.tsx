@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { OFFICIAL_ANNOUNCEMENT, STATUS_LABELS } from '../lib/constants';
 import type { PurchaseStatus } from '../lib/constants';
@@ -29,7 +29,7 @@ export function InlineAlert({
 
 export function Loading({ label = 'Loading\u2026' }: { label?: string }) {
   return (
-    <div className="d-flex align-items-center gap-2 text-secondary small py-3" role="status">
+    <div className="d-flex align-items-center gap-2 text-secondary small py-3 loading-fade" role="status">
       <span className="spinner-border spinner-border-sm" aria-hidden="true" />
       {label}
     </div>
@@ -38,11 +38,31 @@ export function Loading({ label = 'Loading\u2026' }: { label?: string }) {
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="text-center text-secondary py-5">
+    <div className="text-center text-secondary py-5 empty-fade">
       <p className="fw-semibold mb-1">{title}</p>
       {hint ? <p className="small mb-0">{hint}</p> : null}
     </div>
   );
+}
+
+/**
+ * For dialogs: returns [closing, close]. close() plays the 160 ms close
+ * animation (add "is-closing" to the backdrop), then calls onClose.
+ * Instant when the device asks for reduced motion.
+ */
+export function useAnimatedClose(onClose: () => void): [boolean, () => void] {
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => {
+    if (closing) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(onClose, 160);
+  }, [closing, onClose]);
+  return [closing, close];
 }
 
 export function ConfirmDialog({
@@ -63,21 +83,22 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [closing, close] = useAnimatedClose(onCancel);
 
   useEffect(() => {
     panelRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel();
+      if (event.key === 'Escape' && !busy) close();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [busy, onCancel]);
+  }, [busy, close]);
 
   return (
     <div
-      className="modal-backdrop-custom"
+      className={`modal-backdrop-custom ${closing ? 'is-closing' : ''}`}
       role="presentation"
-      onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}
+      onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}
     >
       <div
         className="modal-panel"
@@ -92,7 +113,7 @@ export function ConfirmDialog({
         </h2>
         <div className="small text-secondary">{children}</div>
         <div className="d-flex justify-content-end gap-2 mt-4">
-          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onCancel} disabled={busy}>
+          <button type="button" className="btn btn-outline-secondary btn-sm" onClick={close} disabled={busy}>
             Cancel
           </button>
           <button type="button" className={`btn btn-${tone} btn-sm`} onClick={onConfirm} disabled={busy}>
@@ -133,7 +154,9 @@ export function SetupNotice() {
           Copy <code>.env.example</code> to <code>.env</code> and set <code>VITE_SUPABASE_URL</code> and{' '}
           <code>VITE_SUPABASE_ANON_KEY</code>. Then run the migrations in <code>supabase/migrations</code>.
         </p>
-        <p className="text-secondary small mb-0">See <code>README.md</code> for the full setup steps.</p>
+        <p className="text-secondary small mb-0">
+          See <code>README.md</code> for the full setup steps.
+        </p>
       </div>
     </div>
   );
@@ -170,7 +193,12 @@ export function CapacityBar({
       {showLegend ? (
         <div className={`capacity-legend mt-2 ${dark ? 'text-white-50' : 'text-secondary'}`}>
           <span>
-            <span className="swatch" style={{ background: dark ? 'var(--gold)' : 'var(--brand-bright)' }} />
+            <span
+              className="swatch"
+              style={{
+                background: dark ? 'var(--gold)' : 'var(--brand-bright)',
+              }}
+            />
             {sold} sold
           </span>
           <span>
@@ -180,7 +208,10 @@ export function CapacityBar({
           <span>
             <span
               className="swatch"
-              style={{ background: dark ? 'rgba(255,255,255,.16)' : 'var(--line)', border: '1px solid rgba(0,0,0,.08)' }}
+              style={{
+                background: dark ? 'rgba(255,255,255,.16)' : 'var(--line)',
+                border: '1px solid rgba(0,0,0,.08)',
+              }}
             />
             {available} available
           </span>
@@ -191,7 +222,15 @@ export function CapacityBar({
 }
 
 /** Small button that copies text and confirms for two seconds. */
-export function CopyButton({ text, label = 'Copy', className = '' }: { text: string; label?: string; className?: string }) {
+export function CopyButton({
+  text,
+  label = 'Copy',
+  className = '',
+}: {
+  text: string;
+  label?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -201,7 +240,7 @@ export function CopyButton({ text, label = 'Copy', className = '' }: { text: str
   return (
     <button
       type="button"
-      className={`btn btn-sm ${copied ? 'btn-success' : 'btn-outline-secondary'} ${className}`}
+      className={`btn btn-sm ${copied ? 'btn-success is-copied' : 'btn-outline-secondary'} ${className}`}
       onClick={() => {
         void navigator.clipboard
           ?.writeText(text)
@@ -243,8 +282,7 @@ export function OfficialAnnouncementCard({ className = '' }: { className?: strin
         </h2>
         <p className="small text-secondary mb-3">
           Posted by <strong>{OFFICIAL_ANNOUNCEMENT.publisher}</strong> on its Facebook page,{' '}
-          {OFFICIAL_ANNOUNCEMENT.postedOn}. You can also buy tickets in person at the{' '}
-          {OFFICIAL_ANNOUNCEMENT.inPerson}.
+          {OFFICIAL_ANNOUNCEMENT.postedOn}. You can also buy tickets in person at the {OFFICIAL_ANNOUNCEMENT.inPerson}.
         </p>
         <a
           className="btn btn-sm btn-outline-primary"

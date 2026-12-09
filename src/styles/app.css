@@ -1324,11 +1324,9 @@ section.public-hero .col-lg-5 > * {
   animation-delay: 0.18s;
 }
 
-/* Page content eases in when a page opens: opacity only, so nothing shifts. */
-.card-clean,
-.decision-card,
-.admin-main > * {
-  animation: fade-in 0.35s ease-out backwards;
+/* Page changes: every page fades in when you open it. Opacity only, so nothing shifts. */
+.page-fade {
+  animation: fade-in 0.3s ease-out backwards;
 }
 .alert,
 .ocr-status,
@@ -1356,6 +1354,150 @@ section.public-hero .col-lg-5 > * {
 .form-control,
 .form-select {
   transition: border-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+
+/* ---- Motion for every action ------------------------------------------- */
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes tap-pop {
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/* Dialogs (approve, reject, sign out, sales status): fade and scale in and out. */
+.modal-backdrop-custom {
+  animation: fade-in 0.18s ease-out backwards;
+}
+.modal-panel {
+  animation: pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.modal-backdrop-custom.is-closing {
+  animation: fade-out 0.16s ease-in forwards;
+}
+.modal-backdrop-custom.is-closing .modal-panel {
+  animation: pop-out 0.16s ease-in forwards;
+}
+
+/* Messages: success, error, warning and form errors slide in softly. */
+.alert,
+.ocr-status,
+.topup-card,
+.short-ack,
+.invalid-feedback.d-block {
+  animation: fade-up 0.25s ease-out backwards;
+}
+
+/* Loading text waits a moment, so fast loads don't flash. */
+.loading-fade {
+  animation: fade-in 0.25s ease-out 0.15s backwards;
+}
+.empty-fade {
+  animation: fade-in 0.3s ease-out backwards;
+}
+
+/* Lists and tables: rows fade in one after another (first 12, then together). */
+.table tbody tr,
+.purchase-card {
+  animation: fade-in 0.3s ease-out backwards;
+}
+.table tbody tr:nth-child(2),
+.purchase-card:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.table tbody tr:nth-child(3),
+.purchase-card:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.table tbody tr:nth-child(4),
+.purchase-card:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.table tbody tr:nth-child(5),
+.purchase-card:nth-child(5) {
+  animation-delay: 0.12s;
+}
+.table tbody tr:nth-child(6),
+.purchase-card:nth-child(6) {
+  animation-delay: 0.15s;
+}
+.table tbody tr:nth-child(n + 7),
+.purchase-card:nth-child(n + 7) {
+  animation-delay: 0.18s;
+}
+.table tbody tr,
+.purchase-card,
+.row-link {
+  transition: background-color 0.15s ease-out;
+}
+
+/* Ticket numbers pop in after approval. */
+.ticket-chip {
+  animation: pop-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Status badges and the order timeline change colour smoothly. */
+.badge-status,
+.timeline li,
+.timeline .node {
+  transition: background-color 0.25s ease-out, color 0.25s ease-out, border-color 0.25s ease-out;
+}
+
+/* Expanding "How it works" on phones. */
+details.hero-panel[open] > :not(summary) {
+  animation: fade-up 0.25s ease-out backwards;
+}
+details.hero-panel summary::after {
+  display: inline-block;
+  transition: transform 0.2s ease-out;
+}
+details.hero-panel[open] summary::after {
+  transform: rotate(180deg);
+}
+
+/* Upload box and image previews. */
+.dropzone {
+  transition: border-color 0.15s ease-out, background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+.dropzone.is-dragging {
+  transform: scale(1.01);
+}
+.thumb,
+.proof-preview,
+.qr-frame img {
+  animation: fade-in 0.3s ease-out backwards;
+}
+
+/* Copy buttons give a small bounce when copied. */
+.btn.is-copied {
+  animation: tap-pop 0.25s ease-out;
+}
+
+/* Checkboxes, selects and the quantity stepper. */
+.form-check-input {
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.qty-stepper input {
+  transition: color 0.15s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
