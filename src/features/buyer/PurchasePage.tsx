@@ -33,7 +33,8 @@ export function PurchasePage() {
 
   const accounts = paymentAccounts(settings);
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null);
-  const account = accounts.find((item) => item.method === chosenMethod) ?? accounts[0] ?? null;
+  // One receiving account for both apps.
+  const account = accounts[0] ?? null;
   const qrUrl = publicAssetUrl(account?.qrPath);
   const canBuy = salesOpenFlag(availability);
 
@@ -137,7 +138,7 @@ export function PurchasePage() {
               <code>supabase/apply_all.sql</code> from this repository.
             </p>
             <p className="small text-secondary mb-0">
-              After that, reload this page. Then set the GCash or Maya account, price, terms and draw date in{' '}
+              After that, reload this page. Then set the GCash number and QR, price, terms and draw date in{' '}
               <strong>Raffle settings</strong> and open ticket sales.
             </p>
           </div>
@@ -150,23 +151,10 @@ export function PurchasePage() {
           <div className="row g-4">
             <div className="col-lg-5">
               <div className="card-clean p-4 mb-4">
-                <h2 className="section-title mb-3">How to pay</h2>
-                {accounts.length > 1 ? (
-                  <div className="method-tabs mb-3" role="radiogroup" aria-label="Payment method">
-                    {accounts.map((item) => (
-                      <button
-                        key={item.method}
-                        type="button"
-                        role="radio"
-                        aria-checked={account?.method === item.method}
-                        className={`method-tab ${account?.method === item.method ? 'active' : ''}`}
-                        onClick={() => setChosenMethod(item.method)}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+                <h2 className="section-title mb-1">Pay with GCash or Maya</h2>
+                <p className="small text-secondary mb-3">
+                  Scan the QR with the GCash or Maya app. Both apps can pay this QR.
+                </p>
                 <p className="small text-secondary mb-3">
                   Payments are checked by a person. The website does not confirm payment automatically.
                 </p>
@@ -174,10 +162,10 @@ export function PurchasePage() {
                   <p className="small text-secondary">No payment account has been set yet.</p>
                 ) : qrUrl ? (
                   <div className="qr-frame mb-3">
-                    <img src={qrUrl} alt={`${account.label} payment QR code`} />
+                    <img src={qrUrl} alt="GCash and Maya payment QR code" />
                   </div>
                 ) : (
-                  <p className="small text-secondary">No {account.label} QR image has been set yet.</p>
+                  <p className="small text-secondary">No QR image has been set yet.</p>
                 )}
                 <div className="mb-3">
                   <div className="copy-row">
@@ -230,7 +218,7 @@ export function PurchasePage() {
                 <PurchaseForm
                   settings={settings}
                   accounts={accounts}
-                  method={account?.method ?? 'GCASH'}
+                  method={chosenMethod ?? 'GCASH'}
                   onMethodChange={setChosenMethod}
                   availability={availability}
                   onSubmitted={handleSubmitted}
