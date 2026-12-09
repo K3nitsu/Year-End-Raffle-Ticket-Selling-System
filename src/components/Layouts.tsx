@@ -15,9 +15,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <header className="public-hero public-header">
         <div className="container py-3 d-flex justify-content-between align-items-center gap-2">
           <Link to="/" className="brand-mark">
-            <span className="logo" aria-hidden="true">
-              MPC
-            </span>
+            <img className="logo-img" src="/mpc-logo.png" alt="" width={36} height={36} />
             <span className="brand-text">
               <span className="full">{RAFFLE_NAME}</span>
               <span className="short">{RAFFLE_SHORT_NAME}</span>
@@ -81,9 +79,7 @@ export function AdminLayout() {
         <div className="admin-topline">
           <div className="brand d-flex align-items-center gap-2">
             <span className="brand-mark">
-              <span className="logo" aria-hidden="true">
-                MPC
-              </span>
+              <img className="logo-img" src="/mpc-logo.png" alt="" width={32} height={32} />
             </span>
             <span>
               {RAFFLE_SHORT_NAME}
