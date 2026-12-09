@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+.env
+.env.local
+.env.*.local
+*.local
+coverage
+playwright-report
+test-results
+.DS_Store
+supabase/.branches
+supabase/.temp
+.vercel
