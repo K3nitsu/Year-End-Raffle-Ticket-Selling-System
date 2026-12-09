@@ -2468,7 +2468,13 @@ grant execute on function public.create_purchase(text, text, integer, text, text
 -- supabase/migrations/0010_receipt_amount_check.sql
 -- ===========================================================================
 -- 0010_receipt_amount_check.sql
--- The amount on the GCash receipt is checked against the total for the tickets
+-- Online payments: GCash, Maya and bank transfer (InstaPay).
+--  * Each method has its own account details in raffle_settings; a method is
+--    offered to buyers only when its account number is filled in.
+--  * Every purchase and top-up records the method and the reference number
+--    read from that receipt (column gcash_reference keeps its old name but
+--    holds the reference of any method).
+-- The amount on the receipt is checked against the total for the tickets
 -- requested, so nobody can pay for 1 ticket and claim 3.
 --  * The website reads the amount from the screenshot (OCR, in the buyer's
 --    browser) and sends it as p_receipt_amount.
@@ -2483,6 +2489,25 @@ grant execute on function public.create_purchase(text, text, integer, text, text
 --  * Earlier create_purchase versions cannot check the amount, so they now ask
 --    the buyer to reload the page (which loads the current website).
 
+-- Payment accounts besides GCash.
+alter table public.raffle_settings add column if not exists maya_number text not null default '';
+alter table public.raffle_settings add column if not exists maya_account_name text not null default '';
+alter table public.raffle_settings add column if not exists maya_qr_path text;
+alter table public.raffle_settings add column if not exists bank_name text not null default '';
+alter table public.raffle_settings add column if not exists bank_account_number text not null default '';
+alter table public.raffle_settings add column if not exists bank_account_name text not null default '';
+alter table public.raffle_settings add column if not exists bank_qr_path text;
+
+alter table public.purchases add column if not exists payment_method text not null default 'GCASH';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'purchases_payment_method_check') then
+    alter table public.purchases
+      add constraint purchases_payment_method_check check (payment_method in ('GCASH', 'MAYA', 'BANK'));
+  end if;
+end;
+$$;
+
 alter table public.purchases add column if not exists receipt_amount numeric(10, 2);
 alter table public.purchases add column if not exists amount_paid numeric(10, 2);
 alter table public.purchases add column if not exists top_up_due_at timestamptz;
@@ -2492,12 +2517,14 @@ alter table public.purchases add column if not exists unpaid_balance_banned_at t
 create table if not exists public.purchase_top_ups (
   id uuid primary key default gen_random_uuid(),
   purchase_id uuid not null references public.purchases (id) on delete cascade,
+  payment_method text not null default 'GCASH',
   gcash_reference text not null,
   payment_proof_path text not null,
   amount numeric(10, 2) not null,
   created_at timestamptz not null default now(),
   constraint purchase_top_ups_amount_positive check (amount > 0),
-  constraint purchase_top_ups_reference_format check (gcash_reference ~ '^[0-9]{10,13}$')
+  constraint purchase_top_ups_method_check check (payment_method in ('GCASH', 'MAYA', 'BANK')),
+  constraint purchase_top_ups_reference_format check (gcash_reference ~ '^[A-Z0-9]{6,32}$')
 );
 
 create unique index if not exists purchase_top_ups_reference_key on public.purchase_top_ups (gcash_reference);
@@ -2517,7 +2544,45 @@ revoke all on public.purchase_top_ups from anon;
 grant select on public.purchase_top_ups to authenticated;
 
 -- ---------------------------------------------------------------------------
--- Is this GCash Ref No. or screenshot already behind a purchase or top-up?
+-- Reference numbers: the shape each payment app prints on its receipt.
+-- ---------------------------------------------------------------------------
+create or replace function public.fn_payment_reference_valid(p_method text, p_reference text)
+returns boolean
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select case p_method
+    when 'GCASH' then coalesce(p_reference, '') ~ '^[0-9]{10,13}$'
+    when 'MAYA' then coalesce(p_reference, '') ~ '^[A-Z0-9]{8,20}$'
+    when 'BANK' then coalesce(p_reference, '') ~ '^[A-Z0-9]{6,32}$'
+    else false
+  end;
+$$;
+
+-- Is a payment method switched on (its account number filled in)?
+create or replace function public.fn_payment_method_enabled(p_method text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce((
+    select case p_method
+      when 'GCASH' then btrim(s.gcash_number) <> ''
+      when 'MAYA' then btrim(s.maya_number) <> ''
+      when 'BANK' then btrim(s.bank_account_number) <> ''
+      else false
+    end
+    from public.raffle_settings s where s.id = 1
+  ), false);
+$$;
+
+revoke all on function public.fn_payment_method_enabled(text) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Is this reference number or screenshot already behind a purchase or top-up?
 -- ---------------------------------------------------------------------------
 create or replace function public.fn_gcash_reference_used(p_reference text)
 returns boolean
@@ -2729,6 +2794,8 @@ begin
 end;
 $$;
 
+drop function if exists public.create_purchase(text, text, integer, text, text, text, numeric);
+
 create or replace function public.create_purchase(
   p_email text,
   p_full_name text,
@@ -2736,7 +2803,8 @@ create or replace function public.create_purchase(
   p_gcash_reference text,
   p_payment_proof_path text,
   p_idempotency_key text,
-  p_receipt_amount numeric
+  p_receipt_amount numeric,
+  p_payment_method text
 )
 returns jsonb
 language plpgsql
@@ -2749,7 +2817,8 @@ declare
   v_name text := btrim(coalesce(p_full_name, ''));
   v_key text := nullif(btrim(coalesce(p_idempotency_key, '')), '');
   v_ip_hash text := public.fn_client_ip_hash();
-  v_gcash_ref text := regexp_replace(coalesce(p_gcash_reference, ''), '[\s-]', '', 'g');
+  v_gcash_ref text := upper(regexp_replace(coalesce(p_gcash_reference, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_method text := upper(btrim(coalesce(p_payment_method, '')));
   v_reference text;
   v_total numeric(10, 2);
   v_paid numeric(10, 2);
@@ -2792,8 +2861,12 @@ begin
     raise exception 'Upload a valid payment screenshot.' using errcode = '22023';
   end if;
 
-  if v_gcash_ref !~ '^[0-9]{10,13}$' then
-    raise exception 'We could not read the GCash Ref No. in your receipt. Upload the full screenshot with the Ref No. clearly visible.'
+  if not public.fn_payment_method_enabled(v_method) then
+    raise exception 'Choose a payment method that is offered on this page.' using errcode = '22023';
+  end if;
+
+  if not public.fn_payment_reference_valid(v_method, v_gcash_ref) then
+    raise exception 'We could not read the reference number in your receipt. Upload the full screenshot with the reference number clearly visible.'
       using errcode = '22023';
   end if;
 
@@ -2840,7 +2913,7 @@ begin
 
   -- The same GCash receipt cannot be used twice.
   if public.fn_gcash_reference_used(v_gcash_ref) then
-    raise exception 'This GCash receipt (Ref No.) was already used for another purchase.' using errcode = 'P0001';
+    raise exception 'This receipt (reference number) was already used for another purchase.' using errcode = 'P0001';
   end if;
 
   if public.fn_proof_path_used(p_payment_proof_path) then
@@ -2887,7 +2960,7 @@ begin
     purchase_reference, buyer_email, buyer_email_normalized, buyer_full_name,
     program, section, quantity, unit_price, total_amount, gcash_reference,
     status, payment_proof_path, status_token_hash, reservation_expires_at, idempotency_key,
-    client_ip_hash, receipt_amount, amount_paid, top_up_due_at
+    client_ip_hash, receipt_amount, amount_paid, top_up_due_at, payment_method
   ) values (
     v_reference, v_email, v_email, v_name,
     null, null, p_quantity, v_settings.ticket_price, v_total,
@@ -2899,7 +2972,8 @@ begin
     v_ip_hash,
     v_paid,
     v_paid,
-    case when v_paid < v_total then now() + make_interval(hours => v_settings.reservation_hours) end
+    case when v_paid < v_total then now() + make_interval(hours => v_settings.reservation_hours) end,
+    v_method
   )
   returning * into v_purchase;
 
@@ -2925,8 +2999,8 @@ begin
 end;
 $$;
 
-revoke all on function public.create_purchase(text, text, integer, text, text, text, numeric) from public;
-grant execute on function public.create_purchase(text, text, integer, text, text, text, numeric) to anon, authenticated;
+revoke all on function public.create_purchase(text, text, integer, text, text, text, numeric, text) from public;
+grant execute on function public.create_purchase(text, text, integer, text, text, text, numeric, text) to anon, authenticated;
 
 
 -- Older signatures: no receipt amount, so refuse and ask for a reload.
@@ -2957,11 +3031,14 @@ grant execute on function public.create_purchase(text, text, integer, text, text
 -- The status token (from the buyer's private status link) identifies the
 -- purchase.
 -- ---------------------------------------------------------------------------
+drop function if exists public.submit_top_up(text, text, text, numeric);
+
 create or replace function public.submit_top_up(
   p_token text,
   p_gcash_reference text,
   p_payment_proof_path text,
-  p_receipt_amount numeric
+  p_receipt_amount numeric,
+  p_payment_method text
 )
 returns jsonb
 language plpgsql
@@ -2970,7 +3047,8 @@ set search_path = public, extensions, pg_temp
 as $$
 declare
   v_purchase public.purchases;
-  v_gcash_ref text := regexp_replace(coalesce(p_gcash_reference, ''), '[\s-]', '', 'g');
+  v_gcash_ref text := upper(regexp_replace(coalesce(p_gcash_reference, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_method text := upper(btrim(coalesce(p_payment_method, '')));
   v_amount numeric(10, 2);
   v_paid numeric(10, 2);
   v_recent integer;
@@ -3008,9 +3086,13 @@ begin
     raise exception 'Upload a valid payment screenshot.' using errcode = '22023';
   end if;
 
-  if v_gcash_ref !~ '^[0-9]{10,13}$' then
-    raise exception 'We could not read the GCash Ref No. in your receipt. Upload the full screenshot with the Ref No. clearly visible.'
+  if not public.fn_payment_reference_valid(v_method, v_gcash_ref) then
+    raise exception 'We could not read the reference number in your receipt. Upload the full screenshot with the reference number clearly visible.'
       using errcode = '22023';
+  end if;
+
+  if not public.fn_payment_method_enabled(v_method) then
+    raise exception 'Choose a payment method that is offered on this page.' using errcode = '22023';
   end if;
 
   if p_receipt_amount is null or p_receipt_amount <= 0 or p_receipt_amount > 1000000 then
@@ -3020,7 +3102,7 @@ begin
   v_amount := round(p_receipt_amount, 2);
 
   if public.fn_gcash_reference_used(v_gcash_ref) then
-    raise exception 'This GCash receipt (Ref No.) was already used for another purchase.' using errcode = 'P0001';
+    raise exception 'This receipt (reference number) was already used for another purchase.' using errcode = 'P0001';
   end if;
   if public.fn_proof_path_used(p_payment_proof_path) then
     raise exception 'This screenshot was already used for another purchase.' using errcode = 'P0001';
@@ -3031,8 +3113,8 @@ begin
     raise exception 'Too many receipts for this purchase. Contact the SSC staff.' using errcode = 'P0001';
   end if;
 
-  insert into public.purchase_top_ups (purchase_id, gcash_reference, payment_proof_path, amount)
-  values (v_purchase.id, v_gcash_ref, p_payment_proof_path, v_amount);
+  insert into public.purchase_top_ups (purchase_id, payment_method, gcash_reference, payment_proof_path, amount)
+  values (v_purchase.id, v_method, v_gcash_ref, p_payment_proof_path, v_amount);
 
   v_paid := v_purchase.amount_paid + v_amount;
   update public.purchases
@@ -3056,8 +3138,8 @@ begin
 end;
 $$;
 
-revoke all on function public.submit_top_up(text, text, text, numeric) from public;
-grant execute on function public.submit_top_up(text, text, text, numeric) to anon, authenticated;
+revoke all on function public.submit_top_up(text, text, text, numeric, text) from public;
+grant execute on function public.submit_top_up(text, text, text, numeric, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Status page: also shows what was paid and any balance or change.
@@ -3114,6 +3196,87 @@ $$;
 
 revoke all on function public.get_purchase_status(text) from public;
 grant execute on function public.get_purchase_status(text) to anon, authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- Settings: Maya and bank accounts. Sales can open with any one method set.
+-- ---------------------------------------------------------------------------
+create or replace function public.update_raffle_settings(p_patch jsonb)
+returns public.raffle_settings
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_actor public.staff_profiles;
+  v_current public.raffle_settings;
+  v_sales public.sales_status;
+  v_row public.raffle_settings;
+begin
+  v_actor := public.fn_require_role(array['SUPER_ADMIN']::public.staff_role[]);
+  select * into v_current from public.raffle_settings where id = 1;
+
+  if p_patch ? 'sales_status' then
+    v_sales := (p_patch ->> 'sales_status')::public.sales_status;
+  else
+    v_sales := v_current.sales_status;
+  end if;
+
+  update public.raffle_settings set
+    raffle_title = coalesce(nullif(btrim(p_patch ->> 'raffle_title'), ''), raffle_title),
+    raffle_description = coalesce(p_patch ->> 'raffle_description', raffle_description),
+    terms_text = coalesce(p_patch ->> 'terms_text', terms_text),
+    prize_details = coalesce(p_patch ->> 'prize_details', prize_details),
+    draw_at = case when p_patch ? 'draw_at' then nullif(p_patch ->> 'draw_at', '')::timestamptz else draw_at end,
+    organizer_contact_email = coalesce(btrim(p_patch ->> 'organizer_contact_email'), organizer_contact_email),
+    gcash_number = coalesce(btrim(p_patch ->> 'gcash_number'), gcash_number),
+    gcash_account_name = coalesce(btrim(p_patch ->> 'gcash_account_name'), gcash_account_name),
+    payment_instructions = coalesce(p_patch ->> 'payment_instructions', payment_instructions),
+    gcash_qr_path = case when p_patch ? 'gcash_qr_path' then p_patch ->> 'gcash_qr_path' else gcash_qr_path end,
+    maya_number = coalesce(btrim(p_patch ->> 'maya_number'), maya_number),
+    maya_account_name = coalesce(btrim(p_patch ->> 'maya_account_name'), maya_account_name),
+    maya_qr_path = case when p_patch ? 'maya_qr_path' then p_patch ->> 'maya_qr_path' else maya_qr_path end,
+    bank_name = coalesce(btrim(p_patch ->> 'bank_name'), bank_name),
+    bank_account_number = coalesce(btrim(p_patch ->> 'bank_account_number'), bank_account_number),
+    bank_account_name = coalesce(btrim(p_patch ->> 'bank_account_name'), bank_account_name),
+    bank_qr_path = case when p_patch ? 'bank_qr_path' then p_patch ->> 'bank_qr_path' else bank_qr_path end,
+    ticket_price = case when p_patch ? 'ticket_price' then (p_patch ->> 'ticket_price')::numeric else ticket_price end,
+    reservation_hours = case when p_patch ? 'reservation_hours' then (p_patch ->> 'reservation_hours')::integer else reservation_hours end,
+    send_rejection_emails = case when p_patch ? 'send_rejection_emails' then (p_patch ->> 'send_rejection_emails')::boolean else send_rejection_emails end,
+    allow_viewer_proof_access = case when p_patch ? 'allow_viewer_proof_access' then (p_patch ->> 'allow_viewer_proof_access')::boolean else allow_viewer_proof_access end,
+    sales_status = v_sales,
+    updated_by = v_actor.id
+  where id = 1
+  returning * into v_row;
+
+  if v_row.sales_status = 'OPEN' and (
+    v_row.ticket_price <= 0
+    or (btrim(v_row.gcash_number) = '' and btrim(v_row.maya_number) = '' and btrim(v_row.bank_account_number) = '')
+  ) then
+    raise exception 'Set a ticket price above 0 and at least one payment account (GCash, Maya or bank) before opening sales.'
+      using errcode = 'P0001';
+  end if;
+
+  -- Each QR image must be one the staff uploaded to the public assets bucket.
+  if coalesce(v_row.maya_qr_path, '') ~ '[^A-Za-z0-9._/-]' or coalesce(v_row.bank_qr_path, '') ~ '[^A-Za-z0-9._/-]' then
+    raise exception 'One of the setting values is not valid.' using errcode = '22023';
+  end if;
+
+  perform public.fn_audit(
+    v_actor.id, v_actor.email, 'SETTINGS_UPDATED', 'raffle_settings', '1',
+    jsonb_build_object('changed_keys', (select jsonb_agg(key) from jsonb_object_keys(p_patch) as key),
+                       'sales_status', v_row.sales_status)
+  );
+
+  return v_row;
+exception
+  when invalid_text_representation or numeric_value_out_of_range or check_violation then
+    raise exception 'One of the setting values is not valid.' using errcode = '22023';
+end;
+$$;
+
+revoke all on function public.update_raffle_settings(jsonb) from public, anon;
+grant execute on function public.update_raffle_settings(jsonb) to authenticated;
 
 -- ===========================================================================
 -- supabase/seed.sql

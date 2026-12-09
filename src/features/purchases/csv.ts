@@ -1,5 +1,6 @@
 import type { Purchase } from '../../types';
 import { formatTicketRanges } from '../../lib/tickets';
+import { methodLabel } from '../../lib/paymentMethods';
 
 /** A purchase row with its assigned tickets embedded (select '*, raffle_tickets(ticket_number)'). */
 export type PurchaseWithTickets = Purchase & { raffle_tickets?: Array<{ ticket_number: number }> | null };
@@ -32,7 +33,8 @@ export const PURCHASE_EXPORT_COLUMNS: CsvColumn<PurchaseWithTickets>[] = [
   { key: 'buyer_email', label: 'Email', value: (row) => row.buyer_email },
   { key: 'quantity', label: 'Quantity', value: (row) => row.quantity },
   { key: 'total_amount', label: 'Amount', value: (row) => row.total_amount },
-  { key: 'gcash_reference', label: 'GCash Ref No.', value: (row) => row.gcash_reference },
+  { key: 'payment_method', label: 'Paid with', value: (row) => methodLabel(row.payment_method) },
+  { key: 'gcash_reference', label: 'Payment reference', value: (row) => row.gcash_reference },
   { key: 'receipt_amount', label: 'Amount on receipt', value: (row) => row.receipt_amount ?? '' },
   { key: 'amount_paid', label: 'Paid in total', value: (row) => row.amount_paid ?? '' },
   { key: 'status', label: 'Status', value: (row) => row.status },

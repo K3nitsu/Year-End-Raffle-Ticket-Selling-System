@@ -1,4 +1,4 @@
-import { extractGcashAmount, extractGcashReference } from './gcashReference';
+import { extractPaymentAmount, extractPaymentReference, type PaymentMethod } from './gcashReference';
 
 export interface ReceiptReading {
   reference: string | null;
@@ -10,12 +10,13 @@ export interface ReceiptReading {
 const OCR_BASE = '/ocr';
 
 /**
- * Reads the GCash reference number from a receipt screenshot, in the
+ * Reads the reference number and amount from a receipt screenshot, in the
  * buyer's browser. The OCR engine and model are served from this site
  * (public/ocr) and loaded only when a screenshot is chosen.
  */
 export async function readReceipt(
   file: Blob,
+  method: PaymentMethod,
   onProgress?: (fraction: number) => void,
 ): Promise<ReceiptReading> {
   const { createWorker } = await import('tesseract.js');
@@ -32,16 +33,16 @@ export async function readReceipt(
   try {
     const image = await upscaleIfSmall(file);
     const { data } = await worker.recognize(image);
-    let reference = extractGcashReference(data.text);
-    let amount = extractGcashAmount(data.text);
-    if ((!reference || amount === null) && /r[e3]f|reference|amount/i.test(data.text)) {
+    let reference = extractPaymentReference(data.text, method);
+    let amount = extractPaymentAmount(data.text);
+    if ((!reference || amount === null) && /r[e3]f|reference|transaction|trace|amount|total/i.test(data.text)) {
       // A label is there but its value did not read cleanly: try again on a
       // high-contrast copy (helps with dark mode and faint text).
       const contrast = await highContrast(file);
       if (contrast) {
         const second = await worker.recognize(contrast);
-        reference = reference ?? extractGcashReference(second.data.text);
-        amount = amount ?? extractGcashAmount(second.data.text);
+        reference = reference ?? extractPaymentReference(second.data.text, method);
+        amount = amount ?? extractPaymentAmount(second.data.text);
         return { reference, amount, text: `${data.text}\n${second.data.text}` };
       }
     }

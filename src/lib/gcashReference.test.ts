@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractGcashReference, formatGcashReference } from './gcashReference';
+import {
+  extractGcashReference,
+  extractPaymentAmount,
+  extractPaymentReference,
+  formatGcashReference,
+  formatPaymentReference,
+} from './gcashReference';
 
 describe('GCash reference from OCR text', () => {
   it('reads the number after "Ref No." with GCash grouping', () => {
@@ -60,5 +66,34 @@ describe('GCash amount from OCR text', () => {
   it('ignores phone numbers and dates without centavos', () => {
     expect(extractGcashAmount('To +63 917 123 4567\nDec 10, 2026 12:41 AM')).toBeNull();
     expect(extractGcashAmount('')).toBeNull();
+  });
+});
+
+describe('Maya and bank references from OCR text', () => {
+  it('reads a Maya Reference ID in groups of four', () => {
+    expect(extractPaymentReference('Sent money\nReference ID 1A2B 3C4D 5E6F\nDec 9, 2026', 'MAYA')).toBe('1A2B3C4D5E6F');
+    expect(extractPaymentReference('Reference ID\n8F21 A0C3 77D1', 'MAYA')).toBe('8F21A0C377D1');
+    expect(extractPaymentReference('Reference ID 8F21 AOC3 77D1', 'MAYA')).toBe('8F21A0C377D1');
+  });
+
+  it('reads bank and InstaPay reference numbers', () => {
+    expect(extractPaymentReference('InstaPay Transfer\nReference No.: BPI-20261209-0042', 'BANK')).toBe('BPI202612090042');
+    expect(extractPaymentReference('Transaction ID 260012345678 Successful', 'BANK')).toBe('260012345678');
+    expect(extractPaymentReference('Trace No.\n004512', 'BANK')).toBe('004512');
+  });
+
+  it('returns null without a readable reference', () => {
+    expect(extractPaymentReference('Reference ID\nPending', 'MAYA')).toBeNull();
+    expect(extractPaymentReference('Amount PHP 60.00', 'BANK')).toBeNull();
+  });
+
+  it('reads Total on bank receipts', () => {
+    expect(extractPaymentAmount('Transfer to MPC SSC\nTotal PHP 1,250.00')).toBe(1250);
+    expect(extractPaymentAmount('Amount ₱60.00\nFee ₱0.00')).toBe(60);
+  });
+
+  it('formats references for display', () => {
+    expect(formatPaymentReference('1A2B3C4D5E6F', 'MAYA')).toBe('1A2B 3C4D 5E6F');
+    expect(formatPaymentReference('6028871884223', 'GCASH')).toBe('6028 871 884223');
   });
 });

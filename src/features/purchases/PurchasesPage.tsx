@@ -174,7 +174,7 @@ export function PurchasesPage() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Name, email, reference or GCash ref"
+              placeholder="Name, email, reference or payment ref"
             />
           </div>
           <div className="col-6 col-md-2">

@@ -4,7 +4,8 @@ import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { formatDateTime } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
 import { StatusBadge, TicketChips } from '../../components/UI';
-import type { PurchaseStatusView } from '../../types';
+import type { PurchaseStatusView, RaffleSettings } from '../../types';
+import { paymentAccounts } from '../../lib/paymentMethods';
 import { TopUpForm } from './TopUpForm';
 
 export function PurchaseStatusPage() {
@@ -13,6 +14,16 @@ export function PurchaseStatusPage() {
   const [result, setResult] = useState<PurchaseStatusView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [settings, setSettings] = useState<RaffleSettings | null>(null);
+
+  useEffect(() => {
+    void supabase
+      .from('raffle_settings')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => setSettings((data as RaffleSettings | null) ?? null));
+  }, []);
 
   const lookup = useCallback(async (value: string) => {
     const clean = value.trim();
@@ -120,6 +131,7 @@ export function PurchaseStatusPage() {
           {result.status === 'PENDING' && Number(result.balance_due ?? 0) > 0 ? (
             <TopUpForm
               token={(params.get('token') ?? token).trim()}
+              accounts={paymentAccounts(settings)}
               balanceDue={Number(result.balance_due)}
               dueAt={result.top_up_due_at ?? null}
               onPaid={() => void lookup((params.get('token') ?? token).trim())}

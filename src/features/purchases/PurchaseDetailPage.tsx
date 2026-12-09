@@ -9,7 +9,8 @@ import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
-import { formatGcashReference } from '../../lib/gcashReference';
+import { formatPaymentReference } from '../../lib/gcashReference';
+import { methodLabel } from '../../lib/paymentMethods';
 import type { Purchase, PurchaseTopUp } from '../../types';
 
 export function PurchaseDetailPage() {
@@ -255,7 +256,7 @@ export function PurchaseDetailPage() {
       ) : null}
       {duplicateReference ? (
         <InlineAlert tone="warning">
-          This GCash Ref No. also appears on another purchase. Check for a reused receipt before approving.
+          This payment reference also appears on another purchase. Check for a reused receipt before approving.
         </InlineAlert>
       ) : null}
 
@@ -316,8 +317,8 @@ export function PurchaseDetailPage() {
                     <ul className="list-unstyled mb-0">
                       {topUps.map((item) => (
                         <li key={item.id} className="mb-1">
-                          {formatPeso(item.amount)} {'\u00b7'}{' '}
-                          <span className="mono">{formatGcashReference(item.gcash_reference)}</span>
+                          {formatPeso(item.amount)} {'\u00b7'} {methodLabel(item.payment_method)}{' '}
+                          <span className="mono">{formatPaymentReference(item.gcash_reference, item.payment_method)}</span>
                           {can(profile?.role, 'proof:view') ? (
                             <button
                               type="button"
@@ -333,13 +334,15 @@ export function PurchaseDetailPage() {
                   </dd>
                 </>
               ) : null}
-              <dt className="col-5 text-secondary fw-normal">GCash Ref No.</dt>
+              <dt className="col-5 text-secondary fw-normal">Paid with</dt>
+              <dd className="col-7 fw-semibold">{methodLabel(purchase.payment_method)}</dd>
+              <dt className="col-5 text-secondary fw-normal">{methodLabel(purchase.payment_method)} reference</dt>
               <dd className="col-7 fw-semibold">
                 {purchase.gcash_reference ? (
                   <>
-                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
+                    <span className="mono">{formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}</span>
                     <div className="small text-secondary fw-normal">
-                      Read automatically from the screenshot. Check that it matches the receipt and your GCash history.
+                      Read automatically from the screenshot. Check that it matches the receipt and the account history in that app.
                     </div>
                   </>
                 ) : (
@@ -379,7 +382,7 @@ export function PurchaseDetailPage() {
               <p className="small text-secondary mb-0">Your role cannot open payment screenshots.</p>
             ) : proofUrl ? (
               <a href={proofUrl} target="_blank" rel="noreferrer">
-                <img src={proofUrl} alt="Uploaded GCash payment screenshot" className="img-fluid rounded border proof-full" />
+                <img src={proofUrl} alt="Uploaded payment screenshot" className="img-fluid rounded border proof-full" />
                 <span className="d-block small mt-2">Open the full image in a new tab</span>
               </a>
             ) : (
@@ -392,20 +395,20 @@ export function PurchaseDetailPage() {
           <div className="card-clean p-4 decision-card">
             <h2 className="section-title mb-3">Review decision</h2>
             <div className="amount-callout mb-3">
-              <div className="small text-secondary">Expected GCash payment</div>
+              <div className="small text-secondary">Expected payment</div>
               <div className="value">{formatPeso(purchase.total_amount)}</div>
               <div className="small text-secondary">
                 {purchase.quantity} {'\u00d7'} {formatPeso(purchase.unit_price)}
                 {purchase.gcash_reference ? (
                   <>
-                    {' \u00b7 Ref No. '}
-                    <span className="mono">{formatGcashReference(purchase.gcash_reference)}</span>
+                    {` \u00b7 ${methodLabel(purchase.payment_method)} ref `}
+                    <span className="mono">{formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}</span>
                   </>
                 ) : null}
               </div>
             </div>
             <p className="small text-secondary">
-              Compare the screenshot with the organizer GCash account and this amount before you decide.
+              Compare the screenshot with the organizer account in that app and this amount before you decide.
             </p>
 
             {!canReview ? (

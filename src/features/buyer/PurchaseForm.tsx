@@ -7,11 +7,17 @@ import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import { readReceipt } from '../../lib/ocr';
-import { formatGcashReference } from '../../lib/gcashReference';
+import { formatPaymentReference } from '../../lib/gcashReference';
+import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
 
 interface Props {
   settings: RaffleSettings;
+  /** Payment accounts the organizers set up. */
+  accounts: PaymentAccount[];
+  /** The app the buyer pays with. */
+  method: PaymentMethod;
+  onMethodChange: (method: PaymentMethod) => void;
   availability: Availability;
   onSubmitted: (result: CreatePurchaseResult) => void;
   /** Called when the server says capacity changed, so the page can refresh counts. */
@@ -23,7 +29,9 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function PurchaseForm({ settings, availability, onSubmitted, onCapacityChanged }: Props) {
+export function PurchaseForm({ settings, accounts, method, onMethodChange, availability, onSubmitted, onCapacityChanged }: Props) {
+  const methodName = METHOD_LABELS[method];
+  const refLabel = REFERENCE_LABELS[method];
   const maxQuantity = Math.max(1, Math.min(availability.available, 125));
   const schema = useMemo(() => createPurchaseSchema(availability.available), [availability.available]);
   const {
@@ -109,13 +117,13 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     setReading(true);
     setReadProgress(0);
     try {
-      const result = await readReceipt(next, (fraction) => {
+      const result = await readReceipt(next, method, (fraction) => {
         if (run === readRun.current) setReadProgress(fraction);
       });
       if (run !== readRun.current) return;
       if (!result.reference) {
         setFileError(
-          'We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped, with the Ref No. clearly visible. If it still fails, you can buy in person at the SSC Office.',
+          `We could not read the ${refLabel} in this ${methodName} screenshot. Check that you picked the right payment app, then upload the full receipt, not cropped, with the ${refLabel} clearly visible. If it still fails, you can buy in person at the SSC Office.`,
         );
       } else if (result.amount === null) {
         setFileError(
@@ -134,6 +142,15 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     }
   };
 
+  // The reference looks different on each app: read the receipt again.
+  const lastMethod = useRef(method);
+  useEffect(() => {
+    if (lastMethod.current === method) return;
+    lastMethod.current = method;
+    if (file) void chooseFile(file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [method]);
+
   const stepQuantity = (delta: number) => {
     const base = quantity >= 1 ? quantity : 1;
     const next = Math.min(maxQuantity, Math.max(1, base + delta));
@@ -144,7 +161,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     setServerError(null);
 
     if (!file) {
-      setFileError('Upload your GCash payment screenshot.');
+      setFileError(`Upload your ${methodName} payment screenshot.`);
       return;
     }
     const problem = validateProofFile(file);
@@ -155,7 +172,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     if (reading) return;
     if (!reference || receiptAmount === null) {
       setFileError(
-        'We could not read the GCash Ref No. and amount in this screenshot. Upload the full receipt, not cropped.',
+        `We could not read the ${refLabel} and amount in this screenshot. Upload the full receipt, not cropped.`,
       );
       return;
     }
@@ -196,6 +213,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
       p_quantity: payload.quantity,
       p_gcash_reference: reference,
       p_receipt_amount: receiptAmount,
+      p_payment_method: method,
       p_payment_proof_path: path,
       p_idempotency_key: idempotencyKey.current,
     });
@@ -224,7 +242,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your tickets</h2>
-      <p className="small text-secondary mb-4">No account needed. Pay through GCash, then upload your receipt.</p>
+      <p className="small text-secondary mb-4">No account needed. Pay online, then upload your receipt.</p>
 
       {serverError ? (
         <div className="alert alert-danger small py-2" role="alert">
@@ -322,7 +340,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
               {quantity >= 1 ? `${quantity} × ${formatPeso(unitPrice)}` : 'Enter a quantity'}
             </div>
             <div className="total">{formatPeso(total)}</div>
-            <div className="small text-secondary">Send this exact amount by GCash.</div>
+            <div className="small text-secondary">Send this exact amount by {methodName}.</div>
           </div>
         </div>
       </div>
@@ -333,9 +351,30 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         <span className="num">3</span>Upload your receipt
       </p>
 
+      {accounts.length > 1 ? (
+        <div className="mb-3">
+          <label className="form-label small fw-semibold" htmlFor="method">
+            I paid with
+          </label>
+          <select
+            id="method"
+            className="form-select"
+            value={method}
+            onChange={(event) => onMethodChange(event.target.value as PaymentMethod)}
+          >
+            {accounts.map((item) => (
+              <option key={item.method} value={item.method}>
+                {item.label}
+                {item.bankName ? ` (${item.bankName})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
       <div className="mb-3">
         <label className="form-label small fw-semibold" htmlFor="proof">
-          Payment screenshot
+          {methodName} receipt screenshot
         </label>
         <div
           className={`dropzone ${dragging ? 'is-dragging' : ''} ${fileError ? 'is-invalid' : ''}`}
@@ -393,7 +432,8 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
             <div className="ocr-status ok" role="status">
               <span aria-hidden="true">{'\u2713'}</span>
               <span>
-                GCash Ref No. found: <strong className="mono">{formatGcashReference(reference)}</strong>
+                {methodName} {refLabel} found:{' '}
+                <strong className="mono">{formatPaymentReference(reference, method)}</strong>
               </span>
             </div>
             {amountMatches ? (
@@ -431,7 +471,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
                   ) : null}
                   <span className="d-block mt-1">
                     {canFixQuantity ? 'Or submit now, ' : 'Submit now, '}then send the remaining{' '}
-                    {formatPeso(balanceDue)} by GCash and upload that receipt from your status link within{' '}
+                    {formatPeso(balanceDue)} (by any of the payment apps above) and upload that receipt from your status link within{' '}
                     {topUpHours} hour{topUpHours === 1 ? '' : 's'}.
                   </span>
                 </span>
@@ -497,7 +537,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
           {...register('paymentConfirmed')}
         />
         <label className="form-check-label small" htmlFor="paymentConfirmed">
-          I have paid <strong>{formatPeso(receiptAmount ?? total)}</strong> through GCash and uploaded the correct
+          I have paid <strong>{formatPeso(receiptAmount ?? total)}</strong> through {methodName} and uploaded the correct
           screenshot.
         </label>
         {errors.paymentConfirmed ? (
@@ -541,7 +581,7 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
         )}
       </button>
       <p className="small text-secondary mt-3 mb-0 text-center">
-        Your purchase starts as pending. Ticket numbers are given only after a staff member checks your GCash payment.
+        Your purchase starts as pending. Ticket numbers are given only after a staff member checks your payment.
       </p>
       <p className="small text-danger mt-2 mb-0 text-center">
         Fake or edited receipts are rejected and the email used is banned from the raffle.

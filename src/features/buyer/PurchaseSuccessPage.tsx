@@ -61,7 +61,7 @@ export function PurchaseSuccessPage() {
           <div className="topup-card mb-3" role="alert">
             <h2 className="h6 fw-bold mb-1">You still owe {formatPeso(state.balanceDue ?? 0)}</h2>
             <p className="small mb-2">
-              Send the remaining {formatPeso(state.balanceDue ?? 0)} by GCash, then open your status link and upload
+              Send the remaining {formatPeso(state.balanceDue ?? 0)} by GCash, Maya or bank transfer, then open your status link and upload
               that receipt
               {state.topUpDueAt ? (
                 <>
@@ -87,7 +87,7 @@ export function PurchaseSuccessPage() {
 
         <p className="small text-secondary">
           Your purchase is <strong>pending staff review</strong>. A staff member will compare your screenshot with the
-          GCash records. Ticket numbers are not given until the purchase is approved.
+          payment records. Ticket numbers are not given until the purchase is approved.
         </p>
 
         <dl className="row small mb-4">

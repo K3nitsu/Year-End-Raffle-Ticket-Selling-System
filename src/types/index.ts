@@ -24,6 +24,7 @@ export interface Purchase {
   gcash_reference: string | null;
   /** Amount read from the receipt screenshot (OCR); null on older purchases. */
   receipt_amount?: number | null;
+  payment_method?: string | null;
   amount_paid?: number | null;
   top_up_due_at?: string | null;
   unpaid_balance_banned_at?: string | null;
@@ -49,6 +50,13 @@ export interface RaffleSettings {
   gcash_account_name: string;
   payment_instructions: string;
   gcash_qr_path: string | null;
+  maya_number?: string;
+  maya_account_name?: string;
+  maya_qr_path?: string | null;
+  bank_name?: string;
+  bank_account_number?: string;
+  bank_account_name?: string;
+  bank_qr_path?: string | null;
   ticket_price: number;
   reservation_hours: number;
   sales_status: SalesStatus;
@@ -141,6 +149,7 @@ export interface PurchaseStatusView {
 export interface PurchaseTopUp {
   id: string;
   purchase_id: string;
+  payment_method: string;
   gcash_reference: string;
   payment_proof_path: string;
   amount: number;

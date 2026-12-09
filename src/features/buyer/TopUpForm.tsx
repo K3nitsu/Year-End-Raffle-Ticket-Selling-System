@@ -4,18 +4,29 @@ import { formatDateTime, relativeExpiry } from '../../lib/format';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import { readReceipt } from '../../lib/ocr';
-import { formatGcashReference } from '../../lib/gcashReference';
+import { formatPaymentReference } from '../../lib/gcashReference';
+import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
+import { CopyButton } from '../../components/UI';
 import type { TopUpResult } from '../../types';
 
 interface Props {
   token: string;
+  accounts: PaymentAccount[];
   balanceDue: number;
   dueAt: string | null;
   onPaid: (result: TopUpResult) => void;
 }
 
-/** Upload the GCash receipt for the rest of a short payment. */
-export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
+/** Upload the payment receipt for the rest of a short payment. */
+export function TopUpForm({ token, accounts, balanceDue, dueAt, onPaid }: Props) {
+  const [method, setMethod] = useState<PaymentMethod>(accounts[0]?.method ?? 'GCASH');
+  const account = accounts.find((item) => item.method === method) ?? null;
+  const refLabel = REFERENCE_LABELS[method];
+
+  // The account list arrives after the page loads.
+  useEffect(() => {
+    if (accounts.length > 0 && !accounts.some((item) => item.method === method)) setMethod(accounts[0].method);
+  }, [accounts, method]);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
@@ -35,7 +46,7 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const choose = async (next: File | null) => {
+  const choose = async (next: File | null, useMethod: PaymentMethod = method) => {
     const run = ++readRun.current;
     setFile(next);
     setReference(null);
@@ -53,10 +64,12 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
     }
     setReading(true);
     try {
-      const result = await readReceipt(next, () => undefined);
+      const result = await readReceipt(next, useMethod);
       if (run !== readRun.current) return;
       if (!result.reference) {
-        setError('We could not read the GCash Ref No. in this screenshot. Upload the full receipt, not cropped.');
+        setError(
+          `We could not read the ${REFERENCE_LABELS[useMethod]} in this ${METHOD_LABELS[useMethod]} screenshot. Check the payment app you picked and upload the full receipt, not cropped.`,
+        );
       } else if (result.amount === null) {
         setError('We could not read the amount in this screenshot. Upload the full receipt, not cropped.');
       } else {
@@ -93,6 +106,7 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
       p_gcash_reference: reference,
       p_payment_proof_path: path,
       p_receipt_amount: amount,
+      p_payment_method: method,
     });
     setBusy(false);
     if (rpcError || !data) {
@@ -111,7 +125,7 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
     <div className="topup-card mb-4">
       <h3 className="h6 fw-bold mb-1">Pay the remaining {formatPeso(balanceDue)}</h3>
       <p className="small mb-3">
-        Send {formatPeso(balanceDue)} by GCash, then upload that receipt here
+        Send {formatPeso(balanceDue)} by any payment app below, then upload that receipt here
         {dueAt ? (
           <>
             {' '}
@@ -120,6 +134,43 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
         ) : null}
         . If it is not paid in time, this purchase becomes invalid and your email can no longer buy raffle tickets.
       </p>
+
+      {accounts.length > 1 ? (
+        <div className="mb-2">
+          <label className="form-label small fw-semibold" htmlFor="topup-method">
+            I paid the rest with
+          </label>
+          <select
+            id="topup-method"
+            className="form-select"
+            value={method}
+            onChange={(event) => {
+              const next = event.target.value as PaymentMethod;
+              setMethod(next);
+              if (file) void choose(file, next);
+            }}
+          >
+            {accounts.map((item) => (
+              <option key={item.method} value={item.method}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+      {account ? (
+        <div className="copy-row mb-3">
+          <div>
+            <div className="small">
+              {account.bankName ? `${account.bankName} \u00b7 ` : ''}
+              {account.numberLabel}
+            </div>
+            <div className="fw-bold mono">{account.number}</div>
+            <div className="small">{account.accountName}</div>
+          </div>
+          <CopyButton text={account.number.replace(/\s+/g, '')} label="Copy" />
+        </div>
+      ) : null}
 
       <label className="form-label small fw-semibold" htmlFor="topup-proof">
         Receipt for the remaining balance
@@ -153,7 +204,7 @@ export function TopUpForm({ token, balanceDue, dueAt, onPaid }: Props) {
         <div className={`ocr-status ${shortAfter > 0 ? 'warn' : 'ok'}`} role="status">
           <span aria-hidden="true">{shortAfter > 0 ? '!' : '✓'}</span>
           <span>
-            Ref No. <strong className="mono">{formatGcashReference(reference)}</strong> {'·'} amount{' '}
+            {refLabel.charAt(0).toUpperCase() + refLabel.slice(1)} <strong className="mono">{formatPaymentReference(reference, method)}</strong> {'·'} amount{' '}
             <strong>{formatPeso(amount)}</strong>
             {shortAfter > 0
               ? `. You will still owe ${formatPeso(shortAfter)} after this.`
