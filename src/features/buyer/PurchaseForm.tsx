@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createPurchaseSchema, normalizePurchasePayload, type PurchaseFormValues } from '../../lib/validation';
-import { SECTIONS } from '../../lib/constants';
 import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
@@ -36,7 +35,6 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     defaultValues: {
       email: '',
       fullName: '',
-      section: 'Section 1-1',
       quantity: 1,
       gcashReference: '',
       paymentConfirmed: false,
@@ -105,7 +103,6 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
     const { data, error } = await supabase.rpc('create_purchase', {
       p_email: payload.email,
       p_full_name: payload.fullName,
-      p_section: payload.section,
       p_quantity: payload.quantity,
       p_gcash_reference: payload.gcashReference,
       p_payment_proof_path: path,
@@ -173,28 +170,6 @@ export function PurchaseForm({ settings, availability, onSubmitted, onCapacityCh
           {...register('fullName')}
         />
         {errors.fullName ? <div className="invalid-feedback d-block">{errors.fullName.message}</div> : null}
-      </div>
-
-      <div className="row g-3 mb-1">
-        <div className="col-12 col-sm-6">
-          <label className="form-label small fw-semibold" htmlFor="program">
-            Program
-          </label>
-          <input id="program" className="form-control" value="BSCpE" readOnly disabled />
-        </div>
-        <div className="col-12 col-sm-6">
-          <label className="form-label small fw-semibold" htmlFor="section">
-            Section
-          </label>
-          <select id="section" className={`form-select ${errors.section ? 'is-invalid' : ''}`} {...register('section')}>
-            {SECTIONS.map((section) => (
-              <option key={section} value={section}>
-                {section}
-              </option>
-            ))}
-          </select>
-          {errors.section ? <div className="invalid-feedback d-block">{errors.section.message}</div> : null}
-        </div>
       </div>
 
       <div className="form-divider" />

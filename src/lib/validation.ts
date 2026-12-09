@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { PROGRAM, SECTIONS } from './constants';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const GCASH_REFERENCE_PATTERN = /^[A-Za-z0-9-]{6,32}$/;
@@ -16,9 +15,6 @@ const basePurchaseSchema = z.object({
     .trim()
     .min(2, 'Full name is required')
     .max(120, 'Full name is too long'),
-  section: z.enum(SECTIONS, {
-    errorMap: () => ({ message: 'Choose one of the allowed sections' }),
-  }),
   quantity: z.coerce
     .number({ invalid_type_error: 'Enter a ticket quantity' })
     .int('Enter a whole number of tickets')
@@ -88,8 +84,6 @@ export function normalizePurchasePayload(values: PurchaseFormValues) {
   return {
     email: values.email.trim().toLowerCase(),
     fullName: values.fullName.trim(),
-    program: PROGRAM,
-    section: values.section,
     quantity: values.quantity,
     gcashReference: values.gcashReference ? values.gcashReference.trim().toUpperCase() : null,
   };

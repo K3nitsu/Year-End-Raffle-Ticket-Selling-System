@@ -130,10 +130,6 @@ export function PurchaseStatusPage() {
           <dl className="row small mb-0">
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Name</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{result.buyer_full_name}</dd>
-            <dt className="col-5 col-sm-4 text-secondary fw-normal">Program and section</dt>
-            <dd className="col-7 col-sm-8 fw-semibold">
-              {result.program}, {result.section}
-            </dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Tickets</dt>
             <dd className="col-7 col-sm-8 fw-semibold">{result.quantity}</dd>
             <dt className="col-5 col-sm-4 text-secondary fw-normal">Amount</dt>

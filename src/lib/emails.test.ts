@@ -4,11 +4,10 @@ import { buildApprovalEmail, buildRejectionEmail } from '../../supabase/function
 const data = {
   buyerName: 'Juan Dela Cruz',
   reference: 'YR-ABC123',
-  section: 'Section 1-1',
   quantity: 3,
   ticketNumbers: [751, 752, 753],
   amountPaid: 150,
-  raffleTitle: 'BSCpE Year-End Raffle',
+  raffleTitle: 'MPC Year-End Convocation 2026',
   contactEmail: 'raffle@example.com',
 };
 
@@ -24,7 +23,8 @@ describe('approval email', () => {
     const email = buildApprovalEmail(data);
     expect(email.text).toContain('Juan Dela Cruz');
     expect(email.text).toContain('YR-ABC123');
-    expect(email.text).toContain('Section 1-1');
+    expect(email.text).not.toContain('Section:');
+    expect(email.text).not.toContain('Program:');
     expect(email.text).toContain('PHP 150.00');
   });
 
@@ -51,7 +51,7 @@ describe('rejection email', () => {
       buyerName: 'Ana',
       reference: 'YR-XYZ',
       reason: 'Payment not found in our GCash records.',
-      raffleTitle: 'BSCpE Year-End Raffle',
+      raffleTitle: 'MPC Year-End Convocation 2026',
       contactEmail: 'raffle@example.com',
     });
     expect(email.text).toContain('YR-XYZ');
@@ -63,7 +63,7 @@ describe('rejection email', () => {
     const email = buildRejectionEmail({
       buyerName: 'Ana',
       reference: 'YR-XYZ',
-      raffleTitle: 'BSCpE Year-End Raffle',
+      raffleTitle: 'MPC Year-End Convocation 2026',
       contactEmail: 'raffle@example.com',
     });
     expect(email.text.toLowerCase()).not.toContain('refund has been processed');

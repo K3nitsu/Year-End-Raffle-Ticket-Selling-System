@@ -1,4 +1,4 @@
-# BSCpE Year-End Raffle — Ticket Selling System
+# MPC Year-End Convocation 2026 — Raffle Ticket Selling System
 
 A raffle ticket selling website. Buyers do **not** create an account. They enter their
 details, choose a section and quantity, pay through the GCash QR/number shown on the
@@ -15,7 +15,7 @@ Supabase (Postgres, Auth, Storage, Edge Functions), Brevo.
 
 **Public pages**
 - Raffle page with live availability, price, GCash QR/number, total amount, terms and draw details.
-- Purchase form: email, full name, fixed program `BSCpE`, four sections, quantity,
+- Purchase form (open to anyone): email, full name, quantity,
   optional GCash reference, payment screenshot (JPEG/PNG/WebP, max 5 MB), payment confirmation.
 - Pending confirmation page with purchase reference and a private status link.
 - Status lookup page that needs the secret token, never just an email or reference.
@@ -120,7 +120,7 @@ sender configuration in any `VITE_*` variable.
    ```bash
    supabase secrets set BREVO_API_KEY=xkeysib-...
    supabase secrets set BREVO_SENDER_EMAIL=raffle@yourdomain.com
-   supabase secrets set BREVO_SENDER_NAME="BSCpE Year-End Raffle"
+   supabase secrets set BREVO_SENDER_NAME="MPC Year-End Convocation 2026"
    supabase secrets set APP_BASE_URL=https://your-site.vercel.app
    ```
 3. Deploy the functions:

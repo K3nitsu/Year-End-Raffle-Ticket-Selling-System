@@ -4,7 +4,6 @@ import { createPurchaseSchema, EMAIL_PATTERN, GCASH_REFERENCE_PATTERN, normalize
 const valid = {
   email: 'juan@example.com',
   fullName: 'Juan Dela Cruz',
-  section: 'Section 1-1' as const,
   quantity: 2,
   gcashReference: '1234567890',
   paymentConfirmed: true,
@@ -27,9 +26,8 @@ describe('purchase form validation', () => {
     expect(createPurchaseSchema(125).safeParse({ ...valid, fullName: '   ' }).success).toBe(false);
   });
 
-  it('only accepts the four sections', () => {
-    expect(createPurchaseSchema(125).safeParse({ ...valid, section: 'Section 4-1' }).success).toBe(false);
-    expect(createPurchaseSchema(125).safeParse({ ...valid, section: 'Section 2-1' }).success).toBe(true);
+  it('does not ask for a program or section', () => {
+    expect(createPurchaseSchema(125).safeParse(valid).success).toBe(true);
   });
 
   it('requires a whole positive quantity', () => {
@@ -60,16 +58,16 @@ describe('purchase form validation', () => {
     expect(createPurchaseSchema(125).safeParse({ ...valid, gcashReference: '<script>' }).success).toBe(false);
   });
 
-  it('keeps the program fixed at BSCpE and normalizes the payload', () => {
+  it('normalizes the payload without a program or section', () => {
     const payload = normalizePurchasePayload({
       email: '  JUAN@Example.com ',
       fullName: ' Juan Dela Cruz ',
-      section: 'Section 1-1',
       quantity: 2,
       gcashReference: ' abc-123 ',
       paymentConfirmed: true,
     });
-    expect(payload.program).toBe('BSCpE');
+    expect(payload).not.toHaveProperty('program');
+    expect(payload).not.toHaveProperty('section');
     expect(payload.email).toBe('juan@example.com');
     expect(payload.fullName).toBe('Juan Dela Cruz');
     expect(payload.gcashReference).toBe('ABC-123');

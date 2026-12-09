@@ -1,7 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { can } from '../lib/permissions';
-import { ROLE_LABELS } from '../lib/constants';
+import { RAFFLE_NAME, RAFFLE_SHORT_NAME, ROLE_LABELS } from '../lib/constants';
 import { useAuth } from '../features/auth/AuthProvider';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { SetupNotice } from './UI';
@@ -16,10 +16,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         <div className="container py-3 d-flex justify-content-between align-items-center gap-2">
           <Link to="/" className="brand-mark">
             <span className="logo" aria-hidden="true">
-              CpE
+              MPC
             </span>
-            <span>
-              <span className="full">BSCpE </span>Year-End Raffle
+            <span className="brand-text">
+              <span className="full">{RAFFLE_NAME}</span>
+              <span className="short">{RAFFLE_SHORT_NAME}</span>
             </span>
           </Link>
           <nav className="d-flex gap-1 small" aria-label="Main">
@@ -37,7 +38,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </main>
       <footer className="border-top bg-white py-3">
         <div className="container small text-secondary d-flex flex-wrap gap-3 justify-content-between">
-          <span>BSCpE Year-End Raffle ticket selling system</span>
+          <span>{RAFFLE_NAME} raffle tickets</span>
           <span>GCash payments are checked by a staff member before approval.</span>
         </div>
       </footer>
@@ -63,21 +64,31 @@ export function AdminLayout() {
 
   const items = NAV_ITEMS.filter((item) => item.permission === null || can(profile.role, item.permission));
 
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/staff/login');
+  };
+
   return (
     <div className="admin-shell">
       <aside className="admin-nav">
-        <div className="brand d-flex align-items-center gap-2">
-          <span className="brand-mark">
-            <span className="logo" aria-hidden="true">
-              CpE
+        <div className="admin-topline">
+          <div className="brand d-flex align-items-center gap-2">
+            <span className="brand-mark">
+              <span className="logo" aria-hidden="true">
+                MPC
+              </span>
             </span>
-          </span>
-          <span>
-            BSCpE Raffle
-            <div className="small fw-normal text-white-50">{ROLE_LABELS[profile.role]}</div>
-          </span>
+            <span>
+              {RAFFLE_SHORT_NAME}
+              <div className="small fw-normal text-white-50">{ROLE_LABELS[profile.role]}</div>
+            </span>
+          </div>
+          <button type="button" className="btn btn-sm btn-outline-light admin-signout-mobile" onClick={handleSignOut}>
+            Sign out
+          </button>
         </div>
-        <nav aria-label="Staff navigation">
+        <nav aria-label="Staff navigation" className="admin-links">
           {items.map((item) => (
             <NavLink
               key={item.to}
@@ -92,17 +103,14 @@ export function AdminLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto pt-3 border-top border-secondary-subtle small">
+        <div className="mt-auto pt-3 border-top border-secondary-subtle small admin-account">
           <div className="text-white-50 mb-2 text-truncate" title={profile.email}>
             {profile.email}
           </div>
           <button
             type="button"
             className="btn btn-sm btn-outline-light w-100"
-            onClick={async () => {
-              await signOut();
-              navigate('/staff/login');
-            }}
+            onClick={handleSignOut}
           >
             Sign out
           </button>

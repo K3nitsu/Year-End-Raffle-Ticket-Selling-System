@@ -794,10 +794,6 @@ span.mono {
     padding: 0.3rem 0.5rem;
     font-size: 0.8rem;
   }
-
-  .brand-mark .full {
-    display: none;
-  }
 }
 
 .official-card {
@@ -818,4 +814,239 @@ span.mono {
   font-size: 1.3rem;
   font-weight: 900;
   flex: 0 0 auto;
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile and touch polish
+   --------------------------------------------------------------------------- */
+.brand-mark .logo {
+  width: auto;
+  min-width: 34px;
+  padding: 0 0.4rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+}
+
+.brand-text .short {
+  display: none;
+}
+
+.admin-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-signout-mobile {
+  display: none;
+}
+
+.chip-scroll {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.4rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-scroll .btn {
+  border-radius: 999px !important;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.purchase-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  padding: 0.85rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.purchase-card:last-child {
+  border-bottom: 0;
+}
+
+.purchase-card:active {
+  background: #f4f7ff;
+}
+
+.mobile-cta {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(16, 24, 40, 0.08);
+  transition: transform 0.2s ease;
+}
+
+.mobile-cta.is-hidden {
+  transform: translateY(110%);
+}
+
+details.hero-panel summary {
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+details.hero-panel summary::-webkit-details-marker {
+  display: none;
+}
+
+details.hero-panel summary::after {
+  content: '+';
+  font-size: 1.2rem;
+  color: var(--gold);
+}
+
+details.hero-panel[open] summary::after {
+  content: '\2212';
+}
+
+details.hero-panel[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+#buy {
+  scroll-margin-top: 1rem;
+}
+
+@media (max-width: 991.98px) {
+  .public-hero h1 {
+    font-size: 1.9rem;
+  }
+
+  .hero-stats {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem !important;
+  }
+
+  .hero-stats .ticket-stub {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .hero-stats .ticket-stub .value {
+    font-size: 1.3rem;
+  }
+
+  .hero-stats .ticket-stub.wide {
+    grid-column: 1 / -1;
+  }
+
+  .public-main {
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .admin-nav {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+    padding: 0.75rem 0.75rem 0.6rem;
+    overflow: visible;
+  }
+
+  .admin-nav .brand {
+    margin: 0;
+  }
+
+  .admin-signout-mobile {
+    display: inline-block;
+  }
+
+  .admin-account {
+    display: none;
+  }
+
+  .admin-links {
+    display: flex;
+    overflow-x: auto;
+    gap: 0.35rem;
+    scrollbar-width: none;
+    margin: 0 -0.75rem;
+    padding: 0 0.75rem;
+  }
+
+  .admin-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-nav .admin-links a {
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 0.85rem;
+  }
+
+  .decision-card {
+    position: static;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .brand-text .full {
+    display: none;
+  }
+
+  .brand-text .short {
+    display: inline;
+  }
+
+  /* iOS zooms into inputs under 16px; keep them readable without zoom. */
+  .form-control,
+  .form-select,
+  .form-control-sm,
+  .form-select-sm {
+    font-size: 16px;
+  }
+
+  .card-clean.p-4 {
+    padding: 1.1rem !important;
+  }
+
+  .official-card .badge-icon {
+    display: none;
+  }
+
+  .official-card .btn {
+    width: 100%;
+  }
+
+  .admin-main h1.h3 {
+    font-size: 1.35rem;
+  }
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.proof-full {
+  max-height: 70vh;
+  object-fit: contain;
+  background: #fff;
 }

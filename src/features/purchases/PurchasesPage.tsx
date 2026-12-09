@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { PURCHASE_STATUSES, SECTIONS, STATUS_LABELS, type PurchaseStatus } from '../../lib/constants';
+import { PURCHASE_STATUSES, STATUS_LABELS, type PurchaseStatus } from '../../lib/constants';
 import { formatDateTime } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
@@ -26,7 +26,6 @@ export function PurchasesPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<PurchaseStatus | ''>(readStatus(params.get('status')));
-  const [section, setSection] = useState(params.get('section') ?? '');
   const [search, setSearch] = useState(params.get('q') ?? '');
   // The query runs on the debounced value, not on every keystroke.
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -56,7 +55,6 @@ export function PurchasesPage() {
       .range(from, from + PAGE_SIZE - 1);
 
     if (status) query = query.eq('status', status);
-    if (section) query = query.eq('section', section);
     const searchFilter = purchaseSearchFilter(debouncedSearch);
     if (searchFilter) query = query.or(searchFilter);
 
@@ -72,7 +70,7 @@ export function PurchasesPage() {
       setCount(total ?? 0);
     }
     setLoading(false);
-  }, [page, debouncedSearch, section, sort, status]);
+  }, [page, debouncedSearch, sort, status]);
 
   useEffect(() => {
     void load();
@@ -81,10 +79,9 @@ export function PurchasesPage() {
   useEffect(() => {
     const next: Record<string, string> = {};
     if (status) next.status = status;
-    if (section) next.section = section;
     if (search.trim()) next.q = search.trim();
     setParams(next, { replace: true });
-  }, [status, section, search, setParams]);
+  }, [status, search, setParams]);
 
   const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE));
 
@@ -97,7 +94,6 @@ export function PurchasesPage() {
       .order('created_at', { ascending: false })
       .limit(1000);
     if (status) query = query.eq('status', status);
-    if (section) query = query.eq('section', section);
     // Export exactly what the list shows, including the search box.
     const searchFilter = purchaseSearchFilter(search);
     if (searchFilter) query = query.or(searchFilter);
@@ -113,7 +109,7 @@ export function PurchasesPage() {
       p_action: 'PURCHASE_EXPORT',
       p_target_type: 'purchases',
       p_target_id: null,
-      p_metadata: { rows: list.length, status: status || 'ALL', section: section || 'ALL', search: search.trim() || null },
+      p_metadata: { rows: list.length, status: status || 'ALL', search: search.trim() || null },
     });
   };
 
@@ -135,12 +131,12 @@ export function PurchasesPage() {
         ) : null}
       </header>
 
-      <div className="btn-group btn-group-sm mb-3 flex-wrap" role="group" aria-label="Quick status filter">
+      <div className="chip-scroll mb-3" role="group" aria-label="Quick status filter">
         {(['', ...PURCHASE_STATUSES] as Array<PurchaseStatus | ''>).map((value) => (
           <button
             key={value || 'ALL'}
             type="button"
-            className={`btn ${status === value ? 'btn-primary' : 'btn-outline-secondary'}`}
+            className={`btn btn-sm ${status === value ? 'btn-primary' : 'btn-outline-secondary'}`}
             aria-pressed={status === value}
             onClick={() => {
               setStatus(value);
@@ -161,7 +157,7 @@ export function PurchasesPage() {
         }}
       >
         <div className="row g-2 align-items-end">
-          <div className="col-12 col-md-4">
+          <div className="col-12 col-md-6">
             <label className="form-label small fw-semibold mb-1" htmlFor="search">
               Search
             </label>
@@ -193,27 +189,6 @@ export function PurchasesPage() {
               {(Object.keys(STATUS_LABELS) as PurchaseStatus[]).map((value) => (
                 <option key={value} value={value}>
                   {STATUS_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-6 col-md-2">
-            <label className="form-label small fw-semibold mb-1" htmlFor="section">
-              Section
-            </label>
-            <select
-              id="section"
-              className="form-select form-select-sm"
-              value={section}
-              onChange={(event) => {
-                setSection(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All</option>
-              {SECTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
                 </option>
               ))}
             </select>
@@ -251,13 +226,41 @@ export function PurchasesPage() {
 
       {rows.length > 0 ? (
         <div className="card-clean p-2 p-md-3">
-          <div className="table-responsive">
+          <div className="d-md-none">
+            {rows.map((row) => {
+              const numbers = (row.raffle_tickets ?? []).map((ticket) => ticket.ticket_number);
+              return (
+                <Link key={row.id} to={`/staff/purchases/${row.id}`} className="purchase-card">
+                  <div className="d-flex justify-content-between align-items-start gap-2">
+                    <div className="d-flex align-items-center gap-2 min-w-0">
+                      <span className="avatar" aria-hidden="true">
+                        {initials(row.buyer_full_name)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="fw-semibold small text-truncate">{row.buyer_full_name}</div>
+                        <div className="small text-secondary mono">{row.purchase_reference}</div>
+                      </div>
+                    </div>
+                    <StatusBadge status={row.status} />
+                  </div>
+                  <div className="d-flex justify-content-between small mt-2 ps-5">
+                    <span className="text-secondary">
+                      {row.quantity} ticket{row.quantity === 1 ? '' : 's'}
+                      {numbers.length ? ` \u00b7 #${formatTicketRanges(numbers)}` : ''}
+                    </span>
+                    <span className="fw-semibold">{formatPeso(row.total_amount)}</span>
+                  </div>
+                  <div className="small text-secondary ps-5">{formatDateTime(row.created_at)}</div>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="table-responsive d-none d-md-block">
             <table className="table table-modern align-middle mb-2">
               <thead>
                 <tr>
                   <th scope="col">Buyer</th>
                   <th scope="col">Reference</th>
-                  <th scope="col">Section</th>
                   <th scope="col" className="text-end">
                     Qty
                   </th>
@@ -300,7 +303,6 @@ export function PurchasesPage() {
                         </div>
                       </td>
                       <td className="small mono text-nowrap">{row.purchase_reference}</td>
-                      <td className="small text-nowrap">{row.section}</td>
                       <td className="small text-end">{row.quantity}</td>
                       <td className="small text-end fw-semibold text-nowrap">{formatPeso(row.total_amount)}</td>
                       <td className="small text-nowrap">

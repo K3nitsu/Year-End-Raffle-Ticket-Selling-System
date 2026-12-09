@@ -191,10 +191,6 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">{purchase.buyer_full_name}</dd>
               <dt className="col-5 text-secondary fw-normal">Email</dt>
               <dd className="col-7 fw-semibold">{purchase.buyer_email}</dd>
-              <dt className="col-5 text-secondary fw-normal">Program</dt>
-              <dd className="col-7 fw-semibold">{purchase.program}</dd>
-              <dt className="col-5 text-secondary fw-normal">Section</dt>
-              <dd className="col-7 fw-semibold">{purchase.section}</dd>
               <dt className="col-5 text-secondary fw-normal">Quantity</dt>
               <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
               <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
@@ -234,7 +230,7 @@ export function PurchaseDetailPage() {
               <p className="small text-secondary mb-0">Your role cannot open payment screenshots.</p>
             ) : proofUrl ? (
               <a href={proofUrl} target="_blank" rel="noreferrer">
-                <img src={proofUrl} alt="Uploaded GCash payment screenshot" className="img-fluid rounded border" />
+                <img src={proofUrl} alt="Uploaded GCash payment screenshot" className="img-fluid rounded border proof-full" />
                 <span className="d-block small mt-2">Open the full image in a new tab</span>
               </a>
             ) : (
