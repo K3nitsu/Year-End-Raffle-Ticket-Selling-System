@@ -3,12 +3,13 @@
 -- Set the real GCash number, price, terms and draw details in the Super Admin
 -- settings page before you open sales.
 
-insert into public.raffle_settings (id, raffle_title, raffle_description, sales_status)
+insert into public.raffle_settings (id, raffle_title, raffle_description, sales_status, organizer_contact_email)
 values (
   1,
   'MPC Year-End Convocation 2026',
   'Win grocery packages or cash prizes this year-end! Each raffle ticket is one chance to win, so more tickets mean more chances. Pay in seconds with GCash or Maya.',
-  'DRAFT'
+  'DRAFT',
+  'k3nesu@gmail.com'
 )
 on conflict (id) do nothing;
 

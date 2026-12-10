@@ -3,6 +3,8 @@ import {
   allTicketNumbers,
   availableNumbers,
   formatTicketRanges,
+  padTicketNumber,
+  parseTicketNumbers,
   isValidTicketNumber,
   parseQuantity,
   pickTicketNumbers,
@@ -85,5 +87,28 @@ describe('parseQuantity', () => {
     expect(parseQuantity('-2')).toBeNull();
     expect(parseQuantity('abc')).toBeNull();
     expect(parseQuantity('1000')).toBeNull();
+  });
+});
+
+describe('parseTicketNumbers', () => {
+  it('reads single numbers, ranges and leading zeros', () => {
+    expect(parseTicketNumbers('0751-0753, 760 0762').numbers).toEqual([751, 752, 753, 760, 762]);
+  });
+  it('drops duplicates and sorts', () => {
+    expect(parseTicketNumbers('760, 751, 760').numbers).toEqual([751, 760]);
+  });
+  it('rejects numbers outside the range', () => {
+    expect(parseTicketNumbers('750').error).toMatch(/outside/);
+    expect(parseTicketNumbers('870-880').error).toMatch(/outside/);
+  });
+  it('rejects backwards ranges and words', () => {
+    expect(parseTicketNumbers('760-751').error).toMatch(/backwards/);
+    expect(parseTicketNumbers('abc').error).toMatch(/not a ticket number/);
+  });
+  it('is empty for blank input', () => {
+    expect(parseTicketNumbers('  ')).toEqual({ numbers: [], error: null });
+  });
+  it('pads to four digits like the paper stubs', () => {
+    expect(padTicketNumber(751)).toBe('0751');
   });
 });

@@ -59,10 +59,15 @@ export function DashboardPage() {
                 </div>
               </div>
               <div className="text-end">
-                <div className="stat-label small text-uppercase text-secondary fw-semibold">Approved sales</div>
+                <div className="stat-label small text-uppercase text-secondary fw-semibold">Total sales</div>
                 <div className="fs-3 fw-bold" style={{ color: 'var(--brand)' }}>
                   {formatPeso(stats.approved_sales)}
                 </div>
+                {stats.in_person_sales != null ? (
+                  <div className="small text-secondary">
+                    Online {formatPeso(stats.online_sales ?? 0)} · In person {formatPeso(stats.in_person_sales)}
+                  </div>
+                ) : null}
               </div>
             </div>
             <CapacityBar sold={stats.sold} reserved={stats.reserved} capacity={stats.capacity} />
@@ -81,7 +86,12 @@ export function DashboardPage() {
               <StatCard accent="gold" label="Pending review" value={stats.pending} hint="Needs a staff decision" />
             </div>
             <div className="col-6 col-lg-3">
-              <StatCard accent="blue" label="Reserved" value={stats.reserved} hint="Raffle tickets held for pending orders" />
+              <StatCard
+                accent="blue"
+                label="Reserved"
+                value={stats.reserved}
+                hint="Raffle tickets held for pending orders"
+              />
             </div>
             <div className="col-6 col-lg-3">
               <StatCard accent="slate" label="Available" value={stats.available} hint="Can still be requested" />
@@ -104,8 +114,8 @@ export function DashboardPage() {
                   <EmptyState title="No pending purchases" hint="New orders show up here." />
                 ) : (
                   <p className="small text-secondary mb-3">
-                    {stats.pending} purchase{stats.pending === 1 ? '' : 's'} waiting for review. Check them
-                    before they expire.
+                    {stats.pending} purchase{stats.pending === 1 ? '' : 's'} waiting for review. Check them before they
+                    expire.
                   </p>
                 )}
                 {can(profile?.role, 'purchase:review') ? (
