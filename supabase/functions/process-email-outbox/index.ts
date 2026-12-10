@@ -162,7 +162,9 @@ Deno.serve(async (request) => {
 
     // One bad job (for example a ticket count mismatch) must not stop the batch.
     const raffleTitle = settings?.raffle_title || 'MPC Year-End Convocation 2026';
-    const contactEmail = settings?.organizer_contact_email || 'the SSC officers';
+    const replyToEmail = (settings?.organizer_contact_email || '').trim();
+    const hasReplyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyToEmail);
+    const contactEmail = replyToEmail || 'the SSC officers';
     const statusUrl = statusLink(APP_BASE_URL, purchase.purchase_reference);
     const amountPaid = purchase.amount_paid != null ? Number(purchase.amount_paid) : null;
     const totalAmount = Number(purchase.total_amount);
@@ -216,6 +218,8 @@ Deno.serve(async (request) => {
     const sendResult = await sendWithBrevo({
       sender: { name: SENDER_NAME, email: SENDER_EMAIL },
       to: [{ email: job.recipient_email, name: purchase.buyer_full_name }],
+      // Replies from buyers go to the organizer's contact address (Raffle settings).
+      ...(hasReplyTo ? { replyTo: { email: replyToEmail, name: SENDER_NAME } } : {}),
       subject: email.subject,
       htmlContent: email.html,
       textContent: email.text,

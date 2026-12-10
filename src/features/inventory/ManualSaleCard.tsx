@@ -4,7 +4,14 @@ import { ConfirmDialog, InlineAlert } from '../../components/UI';
 import { can } from '../../lib/permissions';
 import { formatDateTime } from '../../lib/format';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
-import { formatTicketRanges, parseQuantity, pickTicketNumbers } from '../../lib/tickets';
+import { formatPeso } from '../../lib/pricing';
+import {
+  formatTicketRanges,
+  padTicketNumber,
+  parseQuantity,
+  parseTicketNumbers,
+  pickTicketNumbers,
+} from '../../lib/tickets';
 import type { InventoryRow, InventorySummary, ManualSale, ManualSaleResult } from '../../types';
 import { useAuth } from '../auth/AuthProvider';
 
@@ -20,6 +27,9 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
   const canAdd = can(profile?.role, 'inventory:manual');
   const canVoid = can(profile?.role, 'inventory:void');
 
+  // 'numbers': staff type the numbers on the paper stubs. 'count': next free numbers.
+  const [mode, setMode] = useState<'numbers' | 'count'>('numbers');
+  const [numbersText, setNumbersText] = useState('');
   const [quantityText, setQuantityText] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [note, setNote] = useState('');
@@ -36,7 +46,9 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
   const loadSales = useCallback(async () => {
     const { data, error: queryError } = await supabase
       .from('manual_ticket_sales')
-      .select('id, quantity, buyer_name, note, created_by_email, created_at, voided_at, void_reason')
+      .select(
+        'id, quantity, buyer_name, note, created_by_email, created_at, voided_at, void_reason, total_amount, raffle_tickets(ticket_number)',
+      )
       .order('created_at', { ascending: false })
       .limit(20);
     if (!queryError) setSales((data as ManualSale[]) ?? []);
@@ -49,12 +61,18 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
   if (!canAdd && sales.length === 0) return null;
 
   const available = summary?.available ?? 0;
-  const quantity = parseQuantity(quantityText);
-  const tooMany = quantity !== null && quantity > available;
   const soldNumbers = rows.filter((row) => row.state === 'SOLD').map((row) => row.ticket_number);
+  const soldSet = new Set(soldNumbers);
+
+  const parsed = parseTicketNumbers(numbersText);
+  const alreadySold = parsed.numbers.filter((value) => soldSet.has(value));
+  const quantity = mode === 'numbers' ? parsed.numbers.length || null : parseQuantity(quantityText);
+  const tooMany = quantity !== null && quantity > available;
 
   let preview = '';
-  if (quantity !== null && !tooMany) {
+  if (mode === 'numbers') {
+    preview = parsed.numbers.length ? formatTicketRanges(parsed.numbers) : '';
+  } else if (quantity !== null && !tooMany) {
     try {
       preview = formatTicketRanges(pickTicketNumbers(soldNumbers, quantity));
     } catch {
@@ -66,8 +84,20 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    if (mode === 'numbers' && parsed.error) {
+      setError(parsed.error);
+      return;
+    }
+    if (mode === 'numbers' && alreadySold.length) {
+      setError(`Already sold: ${formatTicketRanges(alreadySold)}. Leave these out.`);
+      return;
+    }
     if (quantity === null) {
-      setError('Type how many tickets were bought, for example 3.');
+      setError(
+        mode === 'numbers'
+          ? 'Type the ticket numbers, for example 0751-0755.'
+          : 'Type how many tickets were bought, for example 3.',
+      );
       return;
     }
     if (tooMany) {
@@ -80,11 +110,11 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
   async function confirmSale() {
     if (quantity === null) return;
     setBusy(true);
-    const { data, error: rpcError } = await supabase.rpc('add_manual_sale', {
-      p_quantity: quantity,
-      p_buyer_name: buyerName.trim() || null,
-      p_note: note.trim() || null,
-    });
+    const details = { p_buyer_name: buyerName.trim() || null, p_note: note.trim() || null };
+    const { data, error: rpcError } =
+      mode === 'numbers'
+        ? await supabase.rpc('add_manual_sale_numbers', { p_numbers: parsed.numbers, ...details })
+        : await supabase.rpc('add_manual_sale', { p_quantity: quantity, ...details });
     setBusy(false);
     setConfirming(false);
     if (rpcError) {
@@ -93,8 +123,11 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
     }
     const result = data as ManualSaleResult;
     setNotice(
-      `Deducted ${result.quantity} ticket(s): ${formatTicketRanges(result.ticket_numbers)}. ${result.remaining_available} left.`,
+      `Sold ${result.quantity} ticket(s): ${formatTicketRanges(result.ticket_numbers)}` +
+        (result.total_amount != null ? ` (${formatPeso(Number(result.total_amount))} added to sales)` : '') +
+        `. ${result.remaining_available} left.`,
     );
+    setNumbersText('');
     setQuantityText('');
     setBuyerName('');
     setNote('');
@@ -131,7 +164,8 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
     <div className="card-clean p-3 p-md-4 mb-4">
       <h2 className="section-title mb-1">In-person sale</h2>
       <p className="small text-secondary mb-3">
-        Sold tickets to someone face to face? Type how many. The next free numbers are taken off the available count.
+        Sold paper tickets face to face? Type the numbers on the stubs. They count as sold and are added to the sales
+        total.
       </p>
 
       {error ? <InlineAlert tone="danger">{error}</InlineAlert> : null}
@@ -139,22 +173,61 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
 
       {canAdd ? (
         <form onSubmit={onSubmit} className="row g-2 align-items-end" noValidate>
-          <div className="col-12 col-sm-3">
-            <label htmlFor="manual-qty" className="form-label small fw-semibold mb-1">
-              Tickets bought
-            </label>
-            <input
-              id="manual-qty"
-              className="form-control"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="e.g. 3"
-              value={quantityText}
-              onChange={(event) => setQuantityText(event.target.value.replace(/[^\d]/g, '').slice(0, 3))}
-              aria-describedby="manual-qty-hint"
-            />
+          <div className="col-12">
+            <div className="btn-group btn-group-sm" role="group" aria-label="How to pick numbers">
+              <button
+                type="button"
+                className={`btn ${mode === 'numbers' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                aria-pressed={mode === 'numbers'}
+                onClick={() => setMode('numbers')}
+              >
+                Numbers on the stubs
+              </button>
+              <button
+                type="button"
+                className={`btn ${mode === 'count' ? 'btn-primary' : 'btn-outline-secondary'}`}
+                aria-pressed={mode === 'count'}
+                onClick={() => setMode('count')}
+              >
+                Next free numbers
+              </button>
+            </div>
           </div>
+          {mode === 'numbers' ? (
+            <div className="col-12 col-sm-3">
+              <label htmlFor="manual-numbers" className="form-label small fw-semibold mb-1">
+                Ticket numbers
+              </label>
+              <input
+                id="manual-numbers"
+                className={`form-control ${parsed.error || alreadySold.length ? 'is-invalid' : ''}`}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0751-0755, 0760"
+                value={numbersText}
+                onChange={(event) => setNumbersText(event.target.value.slice(0, 600))}
+                aria-describedby="manual-qty-hint"
+              />
+            </div>
+          ) : (
+            <div className="col-12 col-sm-3">
+              <label htmlFor="manual-qty" className="form-label small fw-semibold mb-1">
+                How many
+              </label>
+              <input
+                id="manual-qty"
+                className="form-control"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="3"
+                value={quantityText}
+                onChange={(event) => setQuantityText(event.target.value.replace(/[^\d]/g, '').slice(0, 3))}
+                aria-describedby="manual-qty-hint"
+              />
+            </div>
+          )}
           <div className="col-12 col-sm-4">
             <label htmlFor="manual-name" className="form-label small fw-semibold mb-1">
               Buyer name <span className="text-secondary fw-normal">(optional)</span>
@@ -183,16 +256,20 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
           </div>
           <div className="col-12 col-sm-2 d-grid">
             <button type="submit" className="btn btn-primary" disabled={busy || !summary}>
-              Deduct
+              Mark sold
             </button>
           </div>
           <div className="col-12">
             <div id="manual-qty-hint" className="small text-secondary">
-              {tooMany
-                ? `Only ${available} available right now.`
-                : preview
-                  ? `Will use ticket number(s): ${preview}`
-                  : `${available} available. Tickets held for pending online purchases cannot be used.`}
+              {mode === 'numbers' && parsed.error
+                ? parsed.error
+                : mode === 'numbers' && alreadySold.length
+                  ? `Already sold: ${formatTicketRanges(alreadySold)}.`
+                  : tooMany
+                    ? `Only ${available} available right now.`
+                    : preview
+                      ? `${quantity} ticket(s): ${preview}`
+                      : `${available} available. Tickets held for pending online orders can't be used.`}
             </div>
           </div>
         </form>
@@ -217,13 +294,34 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
               <tbody>
                 {sales.map((sale) => (
                   <tr key={sale.id} className={sale.voided_at ? 'text-secondary' : undefined}>
-                    <td data-label="When" className="small">{formatDateTime(sale.created_at)}</td>
-                    <td data-label="Tickets" className="small text-end">{sale.quantity}</td>
+                    <td data-label="When" className="small">
+                      {formatDateTime(sale.created_at)}
+                    </td>
+                    <td data-label="Tickets" className="small text-end">
+                      <div>
+                        {sale.raffle_tickets && sale.raffle_tickets.length ? (
+                          <span className="mono">
+                            {sale.raffle_tickets
+                              .map((ticket) => ticket.ticket_number)
+                              .sort((a, b) => a - b)
+                              .map(padTicketNumber)
+                              .join(', ')}
+                          </span>
+                        ) : (
+                          sale.quantity
+                        )}
+                        {sale.total_amount != null && !sale.voided_at ? (
+                          <span className="d-block text-secondary">{formatPeso(Number(sale.total_amount))}</span>
+                        ) : null}
+                      </div>
+                    </td>
                     <td data-label="Buyer / note" className="small">
                       {[sale.buyer_name, sale.note].filter(Boolean).join(' - ') || '—'}
                       {sale.voided_at ? <span className="d-block">Undone: {sale.void_reason}</span> : null}
                     </td>
-                    <td data-label="By" className="small">{sale.created_by_email ?? '—'}</td>
+                    <td data-label="By" className="small">
+                      {sale.created_by_email ?? '—'}
+                    </td>
                     <td className="text-end">
                       {canVoid && !sale.voided_at ? (
                         <button
@@ -249,15 +347,15 @@ export function ManualSaleCard({ summary, rows, onChanged }: Props) {
 
       {confirming && quantity !== null ? (
         <ConfirmDialog
-          title="Deduct tickets?"
-          confirmLabel={`Deduct ${quantity}`}
+          title="Mark these tickets sold?"
+          confirmLabel={`Mark ${quantity} sold`}
           busy={busy}
           onConfirm={() => void confirmSale()}
           onCancel={() => setConfirming(false)}
         >
           <p className="mb-2">
             {quantity} ticket(s) will be marked sold{buyerName.trim() ? ` to ${buyerName.trim()}` : ''}
-            {preview ? `: ${preview}` : ''}.
+            {preview ? `: ${preview}` : ''}. They are added to the sales total.
           </p>
           <p className="mb-0">A Super Admin can undo this if it was a mistake.</p>
         </ConfirmDialog>

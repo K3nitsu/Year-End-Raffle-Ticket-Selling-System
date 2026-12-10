@@ -82,7 +82,12 @@ export interface DashboardStats {
   approved: number;
   rejected: number;
   total_submissions: number;
+  /** Online approved + in-person money. */
   approved_sales: number;
+  /** Split of the total (older databases omit these). */
+  online_sales?: number;
+  in_person_sales?: number;
+  in_person_tickets?: number;
 }
 
 export interface InventorySummary {
@@ -111,12 +116,16 @@ export interface ManualSale {
   created_at: string;
   voided_at: string | null;
   void_reason: string | null;
+  /** Older databases omit these. */
+  total_amount?: number | null;
+  raffle_tickets?: { ticket_number: number }[];
 }
 
 export interface ManualSaleResult {
   sale_id: string;
   quantity: number;
   ticket_numbers: number[];
+  total_amount?: number;
   remaining_available: number;
 }
 
