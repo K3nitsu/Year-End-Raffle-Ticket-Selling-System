@@ -46,26 +46,27 @@ export function DashboardPage() {
 
       {stats ? (
         <>
-          <div className="card-clean p-4 mb-3">
-            <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-              <div>
+          <div className="card-clean p-3 p-sm-4 mb-3">
+            <div className="overview-top mb-3">
+              <div className="overview-block">
                 <div className="stat-label small text-uppercase text-secondary fw-semibold">Tickets sold</div>
-                <div className="d-flex align-items-baseline gap-2">
-                  <span className="display-6 fw-bold">{stats.sold}</span>
+                <div className="d-flex align-items-baseline flex-wrap column-gap-2">
+                  <span className="display-6 fw-bold lh-1">{stats.sold}</span>
                   <span className="text-secondary">of {stats.capacity}</span>
-                  <span className="badge text-bg-light border ms-1">
+                  <span className="badge text-bg-light border">
                     {Math.round((stats.sold / Math.max(1, stats.capacity)) * 100)}%
                   </span>
                 </div>
               </div>
-              <div className="text-end">
+              <div className="overview-block overview-sales">
                 <div className="stat-label small text-uppercase text-secondary fw-semibold">Total sales</div>
-                <div className="fs-3 fw-bold" style={{ color: 'var(--brand)' }}>
+                <div className="overview-amount fw-bold" style={{ color: 'var(--brand)' }}>
                   {formatPeso(stats.approved_sales)}
                 </div>
                 {stats.in_person_sales != null ? (
-                  <div className="small text-secondary">
-                    Online {formatPeso(stats.online_sales ?? 0)} · In person {formatPeso(stats.in_person_sales)}
+                  <div className="overview-split small text-secondary">
+                    <span>Online {formatPeso(stats.online_sales ?? 0)}</span>
+                    <span>In person {formatPeso(stats.in_person_sales)}</span>
                   </div>
                 ) : null}
               </div>
