@@ -23,3 +23,12 @@ for (const [from, name] of files) {
   copyFileSync(from, join(out, name));
 }
 console.log(`Copied ${files.length} OCR files to public/ocr`);
+
+// The approval email draws ticket pictures with resvg; its WebAssembly file is
+// served from the app (public/email-assets) so the edge function never needs a CDN.
+const emailAssets = join(process.cwd(), 'public', 'email-assets');
+mkdirSync(emailAssets, { recursive: true });
+const resvgWasm = require.resolve('@resvg/resvg-wasm/index_bg.wasm');
+if (!existsSync(resvgWasm)) throw new Error(`Email asset missing: ${resvgWasm}`);
+copyFileSync(resvgWasm, join(emailAssets, 'resvg.wasm'));
+console.log('Copied resvg.wasm to public/email-assets');
