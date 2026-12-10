@@ -108,3 +108,18 @@ describe('order received email', () => {
     expect(email.html).not.toContain('<script>');
   });
 });
+
+describe('approval email ticket pictures', () => {
+  it('says nothing about pictures when none are attached', () => {
+    expect(buildApprovalEmail(data).text).not.toContain('attached');
+  });
+  it('says every ticket is attached', () => {
+    const email = buildApprovalEmail({ ...data, ticketPictures: 3 });
+    expect(email.text).toContain('one for each number');
+    expect(email.html).toContain('one for each number');
+  });
+  it('says only the first pictures are attached when there are more tickets', () => {
+    const email = buildApprovalEmail({ ...data, ticketPictures: 2 });
+    expect(email.text).toContain('Pictures of your first 2 raffle tickets are attached');
+  });
+});

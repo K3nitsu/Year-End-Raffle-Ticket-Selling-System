@@ -1,0 +1,4 @@
+Fonts used to draw the raffle ticket picture in approval emails (subset to basic Latin):
+- Luckiest Guy by Astigmatic: Apache License 2.0
+- Great Vibes by The Great Vibes Pro Project Authors: SIL Open Font License 1.1
+- Inter by Rasmus Andersson: SIL Open Font License 1.1

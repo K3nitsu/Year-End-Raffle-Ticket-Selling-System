@@ -27,6 +27,8 @@ export interface ApprovalEmailData {
   drawAt?: string | null;
   statusUrl?: string | null;
   contactEmail: string;
+  /** How many ticket pictures are attached (0 = none). */
+  ticketPictures?: number;
 }
 
 export interface RejectionEmailData {
@@ -44,11 +46,7 @@ export interface BuiltEmail {
 }
 
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function peso(amount: number | null | undefined): string {
@@ -152,6 +150,17 @@ export function buildReceivedEmail(data: ReceivedEmailData): BuiltEmail {
   return { subject: `Raffle ticket order received: ${data.reference}`, text, html };
 }
 
+function pictureNote(data: ApprovalEmailData): string {
+  const count = data.ticketPictures ?? 0;
+  if (count <= 0) return '';
+  if (count >= data.quantity) {
+    return count === 1
+      ? 'Your raffle ticket is attached as a picture.'
+      : 'Your raffle tickets are attached as pictures, one for each number.';
+  }
+  return `Pictures of your first ${count} raffle tickets are attached. All your numbers are listed above.`;
+}
+
 export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
   if (data.ticketNumbers.length !== data.quantity) {
     throw new Error('Ticket number count does not match the approved quantity.');
@@ -172,6 +181,7 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
     `Paid: ${peso(data.amountPaid)}`,
     ...(data.drawAt ? [`Draw: ${data.drawAt}`] : []),
     ...(change > 0 ? ['', `Ask SSC staff for your change of ${peso(change)}.`] : []),
+    ...(pictureNote(data) ? ['', pictureNote(data)] : []),
     '',
     'Keep this email. It shows these numbers are yours.',
     ...(data.statusUrl ? ['', `Check your order: ${data.statusUrl}`] : []),
@@ -193,6 +203,7 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
       ...(data.drawAt ? [row('Draw', data.drawAt)] : []),
       '</table>',
       ...(change > 0 ? [para(`Ask SSC staff for your change of ${peso(change)}.`, 'font-weight:600;')] : []),
+      ...(pictureNote(data) ? [para(pictureNote(data))] : []),
       para('Keep this email. It shows these numbers are yours.'),
       ...(data.statusUrl ? [button('Check your order', data.statusUrl)] : []),
       para(`Questions? Email ${data.contactEmail}.`, 'font-size:13px;'),

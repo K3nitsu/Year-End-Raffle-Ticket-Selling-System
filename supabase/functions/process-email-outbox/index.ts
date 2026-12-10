@@ -15,11 +15,18 @@ import {
   statusLink,
   type BuiltEmail,
 } from '../_shared/emails.ts';
+import { renderTicketAttachments, type TicketAttachment } from '../_shared/ticket-render.ts';
 
 const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY') ?? '';
 const SENDER_EMAIL = Deno.env.get('BREVO_SENDER_EMAIL') ?? '';
 const SENDER_NAME = Deno.env.get('BREVO_SENDER_NAME') ?? 'MPC Year-End Convocation 2026 Raffle';
 const MAX_ATTEMPTS = 5;
+// Ticket pictures cost CPU (about 0.07 s each) and edge functions get ~2 s of
+// CPU per run. One email carries at most 10 pictures. A run starts another
+// approval email only while it has drawn fewer than 5 pictures (worst case
+// 14 in one run); the rest wait for the next run (the cron runs every minute).
+const MAX_TICKET_PICTURES = 10;
+const PICTURE_BUDGET_PER_RUN = 5;
 const DISPLAY_TIMEZONE = Deno.env.get('DISPLAY_TIMEZONE') ?? 'Asia/Manila';
 const APP_BASE_URL = Deno.env.get('APP_BASE_URL') ?? 'https://mpc-acel-raffle.vercel.app';
 
@@ -81,7 +88,9 @@ Deno.serve(async (request) => {
   // 'all' = whole queue, 'received' = only fresh order-received emails.
   let scope: 'all' | 'received' = 'all';
   if (!isServiceCall) {
-    const allowed: Array<'SUPER_ADMIN' | 'APPROVAL_ADMIN'> = singleId ? ['SUPER_ADMIN'] : ['SUPER_ADMIN', 'APPROVAL_ADMIN'];
+    const allowed: Array<'SUPER_ADMIN' | 'APPROVAL_ADMIN'> = singleId
+      ? ['SUPER_ADMIN']
+      : ['SUPER_ADMIN', 'APPROVAL_ADMIN'];
     const { error } = await requireStaff(request, allowed);
     if (error) {
       if (singleId) return error;
@@ -124,7 +133,13 @@ Deno.serve(async (request) => {
 
   const results: Array<{ id: string; status: string; error?: string }> = [];
 
+  let picturesDrawn = 0;
+
   for (const job of (jobs ?? []) as OutboxJob[]) {
+    if (job.notification_type === 'APPROVAL' && !singleId && picturesDrawn >= PICTURE_BUDGET_PER_RUN) {
+      results.push({ id: job.id, status: 'DEFERRED' });
+      continue;
+    }
     // Claim the job: only the run that bumps attempt_count from the value it
     // read may send it. A parallel run (cron + dashboard) skips it.
     const attempt = job.attempt_count + 1;
@@ -139,7 +154,10 @@ Deno.serve(async (request) => {
 
     const { data: purchase } = await admin.from('purchases').select('*').eq('id', job.purchase_id).maybeSingle();
     if (!purchase) {
-      await admin.from('email_outbox').update({ status: 'FAILED', last_error_summary: 'Purchase not found.' }).eq('id', job.id);
+      await admin
+        .from('email_outbox')
+        .update({ status: 'FAILED', last_error_summary: 'Purchase not found.' })
+        .eq('id', job.id);
       results.push({ id: job.id, status: 'FAILED', error: 'Purchase not found.' });
       continue;
     }
@@ -158,7 +176,9 @@ Deno.serve(async (request) => {
       .select('ticket_number')
       .eq('purchase_id', purchase.id)
       .order('ticket_number');
-    const ticketNumbers = ((ticketRows as Array<{ ticket_number: number }> | null) ?? []).map((row) => row.ticket_number);
+    const ticketNumbers = ((ticketRows as Array<{ ticket_number: number }> | null) ?? []).map(
+      (row) => row.ticket_number,
+    );
 
     // One bad job (for example a ticket count mismatch) must not stop the batch.
     const raffleTitle = settings?.raffle_title || 'MPC Year-End Convocation 2026';
@@ -168,6 +188,19 @@ Deno.serve(async (request) => {
     const statusUrl = statusLink(APP_BASE_URL, purchase.purchase_reference);
     const amountPaid = purchase.amount_paid != null ? Number(purchase.amount_paid) : null;
     const totalAmount = Number(purchase.total_amount);
+
+    let attachments: TicketAttachment[] = [];
+    if (job.notification_type === 'APPROVAL' && ticketNumbers.length === purchase.quantity) {
+      const rendered = await renderTicketAttachments(
+        APP_BASE_URL,
+        ticketNumbers.slice(0, MAX_TICKET_PICTURES),
+        purchase.buyer_full_name,
+        purchase.purchase_reference,
+      );
+      attachments = rendered.attachments;
+      picturesDrawn += attachments.length;
+      if (rendered.error) console.error('Ticket pictures skipped:', rendered.error);
+    }
 
     let email: BuiltEmail;
     try {
@@ -195,6 +228,7 @@ Deno.serve(async (request) => {
           drawAt: formatDateTime(settings?.draw_at),
           statusUrl,
           contactEmail,
+          ticketPictures: attachments.length,
         });
       } else {
         email = buildRejectionEmail({
@@ -207,10 +241,7 @@ Deno.serve(async (request) => {
       }
     } catch (buildError) {
       const summary = buildError instanceof Error ? buildError.message : 'The email could not be built.';
-      await admin
-        .from('email_outbox')
-        .update({ status: 'FAILED', last_error_summary: summary })
-        .eq('id', job.id);
+      await admin.from('email_outbox').update({ status: 'FAILED', last_error_summary: summary }).eq('id', job.id);
       results.push({ id: job.id, status: 'FAILED', error: summary });
       continue;
     }
@@ -224,6 +255,7 @@ Deno.serve(async (request) => {
       htmlContent: email.html,
       textContent: email.text,
       headers: { 'X-Notification-Id': job.id },
+      ...(attachments.length ? { attachment: attachments } : {}),
     });
 
     if (sendResult.messageId) {

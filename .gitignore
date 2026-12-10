@@ -14,3 +14,4 @@ supabase/.temp
 .vercel
 public/ocr/
 *.traineddata
+public/email-assets/resvg.wasm

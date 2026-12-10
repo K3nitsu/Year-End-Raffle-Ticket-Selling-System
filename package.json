@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.47.2",
+    "@resvg/resvg-wasm": "2.6.2",
     "@testing-library/jest-dom": "^6.5.0",
     "@testing-library/react": "^16.0.1",
     "@testing-library/user-event": "^14.5.2",
