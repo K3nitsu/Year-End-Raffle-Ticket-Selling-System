@@ -7,7 +7,9 @@ export type Permission =
   | 'settings:edit'
   | 'audit:view'
   | 'email:view'
-  | 'export:run';
+  | 'export:run'
+  | 'inventory:manual'
+  | 'inventory:void';
 
 /**
  * The UI matrix. Supabase RLS and the database functions enforce the same rules
@@ -22,8 +24,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
     'audit:view',
     'email:view',
     'export:run',
+    'inventory:manual',
+    'inventory:void',
   ],
-  APPROVAL_ADMIN: ['purchase:review', 'proof:view', 'export:run'],
+  APPROVAL_ADMIN: ['purchase:review', 'proof:view', 'export:run', 'inventory:manual'],
   VIEW_ONLY_ADMIN: ['export:run'],
 };
 

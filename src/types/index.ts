@@ -98,6 +98,26 @@ export interface InventoryRow {
   purchase_id: string | null;
   purchase_reference: string | null;
   assigned_at: string | null;
+  /** Set when the number was sold in person instead of through an online purchase. */
+  manual_sale_id?: string | null;
+}
+
+export interface ManualSale {
+  id: string;
+  quantity: number;
+  buyer_name: string | null;
+  note: string | null;
+  created_by_email: string | null;
+  created_at: string;
+  voided_at: string | null;
+  void_reason: string | null;
+}
+
+export interface ManualSaleResult {
+  sale_id: string;
+  quantity: number;
+  ticket_numbers: number[];
+  remaining_available: number;
 }
 
 export interface EmailOutboxRow {

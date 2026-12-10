@@ -66,3 +66,10 @@ export function formatTicketRanges(numbers: Iterable<number>): string {
   if (start !== null && previous !== null) parts.push(start === previous ? String(start) : `${start}-${previous}`);
   return parts.join(', ');
 }
+
+/** Parses a typed ticket quantity. Returns null unless it is a whole number from 1 to 999. */
+export function parseQuantity(value: string): number | null {
+  if (!/^\d{1,3}$/.test(value.trim())) return null;
+  const parsed = Number(value);
+  return parsed >= 1 ? parsed : null;
+}

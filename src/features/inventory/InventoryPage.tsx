@@ -4,6 +4,7 @@ import { safeErrorMessage, supabase } from '../../lib/supabase';
 import { CapacityBar, EmptyState, InlineAlert, Loading, StatCard } from '../../components/UI';
 import { formatTicketRanges } from '../../lib/tickets';
 import type { InventoryRow, InventorySummary } from '../../types';
+import { ManualSaleCard } from './ManualSaleCard';
 
 export function InventoryPage() {
   const [summary, setSummary] = useState<InventorySummary | null>(null);
@@ -39,7 +40,7 @@ export function InventoryPage() {
     rows
       .filter((row) => row.state === 'SOLD')
       .reduce<Record<string, { reference: string; numbers: number[]; assignedAt: string | null }>>((acc, row) => {
-        const key = row.purchase_id ?? String(row.ticket_number);
+        const key = row.purchase_id ?? row.manual_sale_id ?? String(row.ticket_number);
         acc[key] ??= { reference: row.purchase_reference ?? '\u2014', numbers: [], assignedAt: row.assigned_at };
         acc[key].numbers.push(row.ticket_number);
         return acc;
@@ -86,6 +87,8 @@ export function InventoryPage() {
       {summary && summary.available + summary.reserved + summary.sold !== summary.capacity ? (
         <InlineAlert tone="danger">Inventory does not reconcile to 125. Check the database records.</InlineAlert>
       ) : null}
+
+      <ManualSaleCard summary={summary} rows={rows} onChanged={() => void load()} />
 
       <div className="card-clean p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

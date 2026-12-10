@@ -4,6 +4,7 @@ import {
   availableNumbers,
   formatTicketRanges,
   isValidTicketNumber,
+  parseQuantity,
   pickTicketNumbers,
   reconcileInventory,
 } from './tickets';
@@ -67,5 +68,22 @@ describe('ticket inventory', () => {
     expect(formatTicketRanges([751])).toBe('751');
     expect(formatTicketRanges([753, 751, 752, 760, 762, 761, 770])).toBe('751-753, 760-762, 770');
     expect(formatTicketRanges([751, 751, 752])).toBe('751-752');
+  });
+});
+
+describe('parseQuantity', () => {
+  it('accepts whole numbers of 1 or more', () => {
+    expect(parseQuantity('3')).toBe(3);
+    expect(parseQuantity(' 12 ')).toBe(12);
+    expect(parseQuantity('125')).toBe(125);
+  });
+
+  it('rejects empty, zero, decimals, negatives and text', () => {
+    expect(parseQuantity('')).toBeNull();
+    expect(parseQuantity('0')).toBeNull();
+    expect(parseQuantity('1.5')).toBeNull();
+    expect(parseQuantity('-2')).toBeNull();
+    expect(parseQuantity('abc')).toBeNull();
+    expect(parseQuantity('1000')).toBeNull();
   });
 });

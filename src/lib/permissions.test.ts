@@ -27,6 +27,18 @@ describe('role permissions', () => {
     expect(can('VIEW_ONLY_ADMIN', 'export:run')).toBe(true);
   });
 
+  it('lets only Super Admin and Approval Admin record in-person sales', () => {
+    expect(can('SUPER_ADMIN', 'inventory:manual')).toBe(true);
+    expect(can('APPROVAL_ADMIN', 'inventory:manual')).toBe(true);
+    expect(can('VIEW_ONLY_ADMIN', 'inventory:manual')).toBe(false);
+  });
+
+  it('lets only the Super Admin undo an in-person sale', () => {
+    expect(can('SUPER_ADMIN', 'inventory:void')).toBe(true);
+    expect(can('APPROVAL_ADMIN', 'inventory:void')).toBe(false);
+    expect(can('VIEW_ONLY_ADMIN', 'inventory:void')).toBe(false);
+  });
+
   it('denies everything to a missing role', () => {
     expect(can(null, 'purchase:review')).toBe(false);
     expect(can(undefined, 'export:run')).toBe(false);
