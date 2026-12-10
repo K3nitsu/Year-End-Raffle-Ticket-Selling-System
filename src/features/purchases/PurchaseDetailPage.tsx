@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useParams } from 'react-router-dom';
@@ -7,7 +8,7 @@ import { can } from '../../lib/permissions';
 import { formatDateTime, relativeExpiry } from '../../lib/format';
 import { formatPeso } from '../../lib/pricing';
 import { safeErrorMessage, supabase } from '../../lib/supabase';
-import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips } from '../../components/UI';
+import { ConfirmDialog, InlineAlert, Loading, StatusBadge, TicketChips, useAnimatedClose } from '../../components/UI';
 import { useAuth } from '../auth/AuthProvider';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { methodLabel } from '../../lib/paymentMethods';
@@ -36,7 +37,10 @@ export function PurchaseDetailPage() {
     register,
     handleSubmit,
     formState: { errors: rejectErrors },
-  } = useForm<RejectFormValues>({ resolver: zodResolver(rejectSchema), defaultValues: { reason: '' } });
+  } = useForm<RejectFormValues>({
+    resolver: zodResolver(rejectSchema),
+    defaultValues: { reason: '' },
+  });
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -119,14 +123,18 @@ export function PurchaseDetailPage() {
   };
 
   const paid = purchase?.amount_paid != null ? Number(purchase.amount_paid) : null;
-  const balanceDue = purchase && paid !== null ? Math.max(0, Math.round((Number(purchase.total_amount) - paid) * 100) / 100) : 0;
-  const changeDue = purchase && paid !== null ? Math.max(0, Math.round((paid - Number(purchase.total_amount)) * 100) / 100) : 0;
+  const balanceDue =
+    purchase && paid !== null ? Math.max(0, Math.round((Number(purchase.total_amount) - paid) * 100) / 100) : 0;
+  const changeDue =
+    purchase && paid !== null ? Math.max(0, Math.round((paid - Number(purchase.total_amount)) * 100) / 100) : 0;
 
   const approve = async () => {
     if (!purchase) return;
     setBusy(true);
     setError(null);
-    const { data, error: rpcError } = await supabase.rpc('approve_purchase', { p_purchase_id: purchase.id });
+    const { data, error: rpcError } = await supabase.rpc('approve_purchase', {
+      p_purchase_id: purchase.id,
+    });
     setBusy(false);
     setShowApprove(false);
     if (rpcError) {
@@ -171,7 +179,9 @@ export function PurchaseDetailPage() {
     if (!purchase) return;
     setBusy(true);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('unban_buyer', { p_email: purchase.buyer_email });
+    const { error: rpcError } = await supabase.rpc('unban_buyer', {
+      p_email: purchase.buyer_email,
+    });
     setBusy(false);
     if (rpcError) {
       setError(safeErrorMessage(rpcError, 'The ban could not be removed.'));
@@ -184,7 +194,9 @@ export function PurchaseDetailPage() {
   const renew = async () => {
     if (!purchase) return;
     setBusy(true);
-    const { error: rpcError } = await supabase.rpc('renew_reservation', { p_purchase_id: purchase.id });
+    const { error: rpcError } = await supabase.rpc('renew_reservation', {
+      p_purchase_id: purchase.id,
+    });
     setBusy(false);
     if (rpcError) {
       setError(safeErrorMessage(rpcError, 'The reservation could not be renewed.'));
@@ -250,7 +262,12 @@ export function PurchaseDetailPage() {
               {formatDateTime(ban.banned_at)}: {ban.reason}).
             </span>
             {canRenew ? (
-              <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy} onClick={() => void unban()}>
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                disabled={busy}
+                onClick={() => void unban()}
+              >
                 Remove ban
               </button>
             ) : null}
@@ -258,9 +275,7 @@ export function PurchaseDetailPage() {
         </InlineAlert>
       ) : null}
       {duplicateReference ? (
-        <InlineAlert tone="warning">
-          This Ref No. is also on another purchase. It may be a reused receipt.
-        </InlineAlert>
+        <InlineAlert tone="warning">This Ref No. is also on another purchase. It may be a reused receipt.</InlineAlert>
       ) : null}
 
       <div className="row g-3">
@@ -281,7 +296,9 @@ export function PurchaseDetailPage() {
                 {purchase.receipt_amount != null ? (
                   <>
                     {formatPeso(purchase.receipt_amount)}
-                    <div className="small text-secondary fw-normal">Read automatically. Confirm it on the screenshot.</div>
+                    <div className="small text-secondary fw-normal">
+                      Read automatically. Confirm it on the screenshot.
+                    </div>
                   </>
                 ) : (
                   'Not recorded'
@@ -321,7 +338,9 @@ export function PurchaseDetailPage() {
                       {topUps.map((item) => (
                         <li key={item.id} className="mb-1">
                           {formatPeso(item.amount)} {'\u00b7'} {methodLabel(item.payment_method)}{' '}
-                          <span className="mono">{formatPaymentReference(item.gcash_reference, item.payment_method)}</span>
+                          <span className="mono">
+                            {formatPaymentReference(item.gcash_reference, item.payment_method)}
+                          </span>
                           {can(profile?.role, 'proof:view') ? (
                             <button
                               type="button"
@@ -343,9 +362,12 @@ export function PurchaseDetailPage() {
               <dd className="col-7 fw-semibold">
                 {purchase.gcash_reference ? (
                   <>
-                    <span className="mono">{formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}</span>
+                    <span className="mono">
+                      {formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}
+                    </span>
                     <div className="small text-secondary fw-normal">
-                      Read automatically from the screenshot. Check that it matches the receipt and the account history in that app.
+                      Read automatically from the screenshot. Check that it matches the receipt and the account history
+                      in that app.
                     </div>
                   </>
                 ) : (
@@ -405,14 +427,14 @@ export function PurchaseDetailPage() {
                 {purchase.gcash_reference ? (
                   <>
                     {` \u00b7 ${methodLabel(purchase.payment_method)} ref `}
-                    <span className="mono">{formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}</span>
+                    <span className="mono">
+                      {formatPaymentReference(purchase.gcash_reference, purchase.payment_method)}
+                    </span>
                   </>
                 ) : null}
               </div>
             </div>
-            <p className="small text-secondary">
-              Check this payment in the GCash app before you decide.
-            </p>
+            <p className="small text-secondary">Check this payment in the GCash app before you decide.</p>
 
             {!canReview ? (
               <p className="small text-secondary mb-0">Your role can view records only.</p>
@@ -443,8 +465,13 @@ export function PurchaseDetailPage() {
                       </button>
                     ) : null
                   ) : (
-                    <button className="btn btn-success" onClick={() => setShowApprove(true)} disabled={busy || balanceDue > 0}>
-                      {'\u2713'} Approve and assign {purchase.quantity} raffle ticket{purchase.quantity === 1 ? '' : 's'}
+                    <button
+                      className="btn btn-success"
+                      onClick={() => setShowApprove(true)}
+                      disabled={busy || balanceDue > 0}
+                    >
+                      {'\u2713'} Approve and assign {purchase.quantity} raffle ticket
+                      {purchase.quantity === 1 ? '' : 's'}
                     </button>
                   )}
                   <button className="btn btn-outline-danger" onClick={() => setShowReject(true)} disabled={busy}>
@@ -471,58 +498,70 @@ export function PurchaseDetailPage() {
       ) : null}
 
       {showReject ? (
-        <div className="modal-backdrop-custom" role="presentation">
-          <div className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="reject-title">
-            <h2 id="reject-title" className="h5 fw-bold">
-              Reject this purchase
-            </h2>
-            <p className="small text-secondary">
-              The reservation is released and no ticket numbers are assigned. A reason is required and may be sent to
-              the buyer.
-            </p>
-            <form onSubmit={handleSubmit(reject)}>
-              <label className="form-label small fw-semibold" htmlFor="reason">
-                Reason
-              </label>
-              <textarea
-                id="reason"
-                rows={3}
-                className={`form-control ${rejectErrors.reason ? 'is-invalid' : ''}`}
-                {...register('reason')}
-              />
-              {rejectErrors.reason ? <div className="invalid-feedback d-block">{rejectErrors.reason.message}</div> : null}
-              <div className="form-check mt-3">
-                <input
-                  className="form-check-input"
-                  type="checkbox"
-                  id="markFake"
-                  checked={markFake}
-                  onChange={(event) => setMarkFake(event.target.checked)}
-                />
-                <label className="form-check-label small" htmlFor="markFake">
-                  <strong>Fake, edited or reused payment.</strong> Ban {purchase.buyer_email} from the raffle and reject
-                  their other pending purchases.
+        <RejectDialog
+          onClose={() => {
+            setShowReject(false);
+            setMarkFake(false);
+          }}
+        >
+          {(close) => (
+            <div className="modal-panel" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+              <h2 id="reject-title" className="h5 fw-bold">
+                Reject this purchase
+              </h2>
+              <p className="small text-secondary">
+                The reservation is released and no ticket numbers are assigned. A reason is required and may be sent to
+                the buyer.
+              </p>
+              <form onSubmit={handleSubmit(reject)}>
+                <label className="form-label small fw-semibold" htmlFor="reason">
+                  Reason
                 </label>
-              </div>
-              <div className="d-flex justify-content-end gap-2 mt-3">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm"
-                  onClick={() => {
-                    setShowReject(false);
-                    setMarkFake(false);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-danger btn-sm" disabled={busy}>
-                  {busy ? 'Rejecting\u2026' : markFake ? 'Reject and ban' : 'Reject purchase'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+                <textarea
+                  id="reason"
+                  rows={3}
+                  className={`form-control ${rejectErrors.reason ? 'is-invalid' : ''}`}
+                  {...register('reason')}
+                />
+                {rejectErrors.reason ? (
+                  <div className="invalid-feedback d-block">{rejectErrors.reason.message}</div>
+                ) : null}
+                <div className="form-check mt-3">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="markFake"
+                    checked={markFake}
+                    onChange={(event) => setMarkFake(event.target.checked)}
+                  />
+                  <label className="form-check-label small" htmlFor="markFake">
+                    <strong>Fake, edited or reused payment.</strong> Ban {purchase.buyer_email} from the raffle and
+                    reject their other pending purchases.
+                  </label>
+                </div>
+                <div className="d-flex justify-content-end gap-2 mt-3">
+                  <button type="button" className="btn btn-outline-secondary btn-sm" onClick={close}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-danger btn-sm" disabled={busy}>
+                    {busy ? 'Rejecting\u2026' : markFake ? 'Reject and ban' : 'Reject purchase'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </RejectDialog>
       ) : null}
     </>
+  );
+}
+
+/** Backdrop for the reject form, with the same open and close animation as other dialogs. */
+function RejectDialog({ onClose, children }: { onClose: () => void; children: (close: () => void) => ReactNode }) {
+  const [closing, close] = useAnimatedClose(onClose);
+  return (
+    <div className={`modal-backdrop-custom ${closing ? 'is-closing' : ''}`} role="presentation">
+      {children(close)}
+    </div>
   );
 }
