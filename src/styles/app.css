@@ -1522,3 +1522,19 @@ select,
 textarea {
   font-family: inherit;
 }
+
+/* "We accept GCash and Maya only" pill on the buy form */
+.accepted-apps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #eef3ff;
+  color: var(--brand);
+  font-size: 0.85rem;
+}
+.accepted-apps span {
+  color: #0a7a4b;
+  font-weight: 700;
+}

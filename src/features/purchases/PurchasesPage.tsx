@@ -250,6 +250,9 @@ export function PurchasesPage() {
                     {row.status === 'PENDING' && row.amount_paid != null && Number(row.amount_paid) < Number(row.total_amount) ? (
                       <span className="badge text-bg-danger ms-1">Owes balance</span>
                     ) : null}
+                    {row.receipt_app ? (
+                      <span className="badge text-bg-warning ms-1">{row.receipt_app} receipt</span>
+                    ) : null}
                   </div>
                   <div className="d-flex justify-content-between small mt-2 ps-5">
                     <span className="text-secondary">
@@ -321,6 +324,9 @@ export function PurchasesPage() {
                         <StatusBadge status={row.status} />
                     {row.status === 'PENDING' && row.amount_paid != null && Number(row.amount_paid) < Number(row.total_amount) ? (
                       <span className="badge text-bg-danger ms-1">Owes balance</span>
+                    ) : null}
+                    {row.receipt_app ? (
+                      <span className="badge text-bg-warning ms-1">{row.receipt_app} receipt</span>
                     ) : null}
                       </td>
                     </tr>

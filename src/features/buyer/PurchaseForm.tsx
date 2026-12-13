@@ -7,6 +7,7 @@ import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import { readReceipt } from '../../lib/ocr';
+import { detectOtherPaymentApp, otherAppMessage } from '../../lib/acceptedApps';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
@@ -62,6 +63,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const [reference, setReference] = useState<string | null>(null);
   const [receiptAmount, setReceiptAmount] = useState<number | null>(null);
+  const [otherApp, setOtherApp] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [readProgress, setReadProgress] = useState(0);
   const readRun = useRef(0);
@@ -110,6 +112,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
     setFile(next);
     setReference(null);
     setReceiptAmount(null);
+    setOtherApp(null);
     setServerError(null);
     setShortAck(false);
     setShortAckError(false);
@@ -131,6 +134,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
         if (run === readRun.current) setReadProgress(fraction);
       });
       if (run !== readRun.current) return;
+      setOtherApp(result.otherApp ?? detectOtherPaymentApp(result.text));
       if (!result.reference) {
         setFileError(
           `We could not read the ${refLabel} in this ${methodName} screenshot. Check that you picked the right payment app, then upload the full receipt, not cropped, with the ${refLabel} clearly visible. If it still fails, you can buy in person at the SSC Office.`,
@@ -180,6 +184,10 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
       return;
     }
     if (reading) return;
+    if (fileError) {
+      setServerError(fileError);
+      return;
+    }
     if (!reference || receiptAmount === null) {
       setFileError(
         `We could not read the ${refLabel} and amount in this screenshot. Upload the full receipt, not cropped.`,
@@ -248,10 +256,20 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
       setServerError('Your purchase could not be confirmed. Please try again.');
       return;
     }
+    if (otherApp && result.status_token) {
+      // Tell staff to check this one by hand. The order is saved either way.
+      await supabase
+        .rpc('mark_receipt_app', { p_token: result.status_token, p_app: otherApp })
+        .then(
+          () => undefined,
+          () => undefined,
+        );
+    }
     reset();
     setFile(null);
     setReference(null);
     setReceiptAmount(null);
+    setOtherApp(null);
     setShortAck(false);
     onSubmitted(result);
   };
@@ -259,7 +277,10 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your raffle tickets</h2>
-      <p className="small text-secondary mb-4">No account needed. Pay with GCash or Maya, then upload your receipt.</p>
+      <p className="small text-secondary mb-2">No account needed. Pay, then upload your receipt.</p>
+      <p className="accepted-apps mb-4">
+        <span aria-hidden="true">{'\u2713'}</span> Pay with <strong>GCash</strong> or <strong>Maya</strong> for the fastest check
+      </p>
 
       <p className="form-step">
         <span className="num">1</span>Your details
@@ -442,7 +463,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
             <div className="ocr-status ok" role="status">
               <span aria-hidden="true">{'\u2713'}</span>
               <span>
-                {methodName} {refLabel} found:{' '}
+                {otherApp ?? methodName} {refLabel} found:{' '}
                 <strong className="mono">{formatPaymentReference(reference, method)}</strong>
               </span>
             </div>
@@ -508,8 +529,14 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
             )}
           </>
         ) : null}
+        {otherApp && !reading && !fileError ? (
+          <div className="ocr-status warn" role="status">
+            <span aria-hidden="true">!</span>
+            <span>{otherAppMessage(otherApp)}</span>
+          </div>
+        ) : null}
         <div className="form-text">
-          Show the whole receipt, with the Ref No. and amount clear. Each receipt can be used once.
+          GCash or Maya receipts are checked fastest. Show the whole receipt, with the Ref No. and amount clear. Each receipt can be used once.
         </div>
       </div>
 

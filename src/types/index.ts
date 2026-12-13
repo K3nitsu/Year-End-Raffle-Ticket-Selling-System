@@ -25,6 +25,8 @@ export interface Purchase {
   /** Amount read from the receipt screenshot (OCR); null on older purchases. */
   receipt_amount?: number | null;
   payment_method?: string | null;
+  /** Another bank or wallet app read on the receipt: staff check GCash by hand. */
+  receipt_app?: string | null;
   amount_paid?: number | null;
   top_up_due_at?: string | null;
   unpaid_balance_banned_at?: string | null;

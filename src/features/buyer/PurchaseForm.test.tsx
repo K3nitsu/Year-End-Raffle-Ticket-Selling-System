@@ -17,9 +17,8 @@ vi.mock('../../lib/supabase', () => {
   };
 });
 
-vi.mock('../../lib/ocr', () => ({
-  readReceipt: vi.fn(async () => ({ reference: '1234567890123', amount: 20 })),
-}));
+const { readReceipt } = vi.hoisted(() => ({ readReceipt: vi.fn() }));
+vi.mock('../../lib/ocr', () => ({ readReceipt }));
 
 vi.mock('../../lib/files', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/files')>();
@@ -33,7 +32,7 @@ import { PurchaseForm } from './PurchaseForm';
 const settings = { ticket_price: 20, reservation_hours: 24 } as unknown as RaffleSettings;
 const availability = { available: 100, reservation_hours: 24, sales_status: 'OPEN' } as unknown as Availability;
 
-async function fillAndSend() {
+async function fillAndSend(options: { beforeSend?: () => Promise<void> } = {}) {
   const user = userEvent.setup();
   render(
     <MemoryRouter>
@@ -54,6 +53,7 @@ async function fillAndSend() {
   await screen.findByText(/Ref No\. found|found:/i);
   await user.click(screen.getByLabelText(/this is my receipt/i));
   await user.click(screen.getByLabelText(/i agree to the/i));
+  await options.beforeSend?.();
   await user.click(screen.getByRole('button', { name: /send order/i }));
 }
 
@@ -62,6 +62,8 @@ describe('PurchaseForm repeat purchase', () => {
     rpc.mockReset();
     upload.mockReset();
     upload.mockResolvedValue({ error: null });
+    readReceipt.mockReset();
+    readReceipt.mockResolvedValue({ reference: '1234567890123', amount: 20, text: 'GCash\nRef No. 1234 567 890123' });
     Element.prototype.scrollIntoView = vi.fn();
     URL.createObjectURL = vi.fn(() => 'blob:preview');
     URL.revokeObjectURL = vi.fn();
@@ -95,5 +97,27 @@ describe('PurchaseForm repeat purchase', () => {
         /3 purchases waiting for review/i,
       ),
     );
+  });
+
+  it('lets a receipt from another app through and marks it for a hand check', async () => {
+    readReceipt.mockResolvedValue({
+      reference: '1234567890',
+      amount: 20,
+      text: 'BPI\nInstaPay transfer\nReference No. 1234567890',
+      otherApp: 'BPI',
+    });
+    rpc.mockImplementation(async (name: string) =>
+      name === 'create_purchase'
+        ? { data: { purchase_reference: 'RF-1', status_token: 't'.repeat(40), duplicate: false }, error: null }
+        : { data: null, error: null },
+    );
+    await fillAndSend({
+      beforeSend: async () => {
+        expect(await screen.findByText(/looks like a BPI receipt\. You can still send it/i)).toBeInTheDocument();
+      },
+    });
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('mark_receipt_app', { p_token: 't'.repeat(40), p_app: 'BPI' }));
+    expect(upload).toHaveBeenCalled();
   });
 });
