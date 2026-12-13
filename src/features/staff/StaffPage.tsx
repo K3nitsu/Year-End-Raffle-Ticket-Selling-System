@@ -153,7 +153,7 @@ export function StaffPage() {
                   <tbody>
                     {staff.map((member) => (
                       <tr key={member.id}>
-                        <td data-label="Name" className="small">
+                        <td data-label="Name" className="small cell-block">
                           <div className="fw-semibold">{member.full_name || '-'}</div>
                           <div className="text-secondary">{member.email}</div>
                         </td>

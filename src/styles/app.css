@@ -976,6 +976,8 @@ details.hero-panel[open] summary {
 
   .admin-signout-mobile {
     display: inline-block;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .admin-account {
@@ -988,7 +990,10 @@ details.hero-panel[open] summary {
     gap: 0.35rem;
     scrollbar-width: none;
     margin: 0 -0.75rem;
-    padding: 0 0.75rem;
+    padding: 0 1.75rem 0 0.75rem;
+    /* Fade the right edge so it is clear the menu scrolls sideways. */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
   }
 
   .admin-links::-webkit-scrollbar {
@@ -1216,6 +1221,32 @@ details.hero-panel[open] summary {
   }
   .table-responsive:has(.table-stack) {
     overflow: visible;
+  }
+  /* A cell with a name and an email: label on top, both lines left-aligned. */
+  .table-stack td.cell-block {
+    display: block;
+    text-align: left !important;
+  }
+  .table-stack td.cell-block::before {
+    display: block;
+    margin-bottom: 0.1rem;
+  }
+  .table-stack td.cell-block .text-secondary {
+    overflow-wrap: anywhere;
+  }
+}
+
+.detail-list dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 575.98px) {
+  /* Label above value so long emails and notes get the full width. */
+  .detail-list dt {
+    margin-top: 0.55rem;
+    font-size: 0.78rem;
+  }
+  .detail-list dd {
+    margin-bottom: 0;
   }
 }
 .audit-details {
@@ -1521,4 +1552,46 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+/* Staff overview: tickets sold and total sales */
+.overview-top {
+  display: grid;
+  gap: 0.9rem;
+}
+.overview-block {
+  min-width: 0;
+}
+.overview-amount {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.overview-split {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.9rem;
+  row-gap: 0.1rem;
+  margin-top: 0.15rem;
+}
+.overview-split span {
+  white-space: nowrap;
+}
+@media (max-width: 575.98px) {
+  .overview-sales {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--bs-border-color, #e5e7eb);
+  }
+}
+@media (min-width: 576px) {
+  .overview-top {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+  .overview-sales {
+    text-align: right;
+  }
+  .overview-split {
+    justify-content: flex-end;
+  }
 }

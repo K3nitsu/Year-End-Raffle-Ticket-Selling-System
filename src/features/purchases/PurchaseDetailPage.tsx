@@ -238,7 +238,7 @@ export function PurchaseDetailPage() {
             <StatusBadge status={purchase.status} />
           </div>
         </div>
-        <div className="small text-secondary text-end">
+        <div className="small text-secondary text-md-end">
           Submitted {formatDateTime(purchase.created_at)}
           {purchase.status === 'PENDING' ? (
             <>
@@ -282,17 +282,17 @@ export function PurchaseDetailPage() {
         <div className="col-lg-7">
           <div className="card-clean p-4 mb-3">
             <h2 className="section-title mb-3">Buyer and payment</h2>
-            <dl className="row small mb-0">
-              <dt className="col-5 text-secondary fw-normal">Full name</dt>
-              <dd className="col-7 fw-semibold">{purchase.buyer_full_name}</dd>
-              <dt className="col-5 text-secondary fw-normal">Email</dt>
-              <dd className="col-7 fw-semibold">{purchase.buyer_email}</dd>
-              <dt className="col-5 text-secondary fw-normal">Quantity</dt>
-              <dd className="col-7 fw-semibold">{purchase.quantity}</dd>
-              <dt className="col-5 text-secondary fw-normal">Expected amount</dt>
-              <dd className="col-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
-              <dt className="col-5 text-secondary fw-normal">Amount on receipt</dt>
-              <dd className="col-7 fw-semibold">
+            <dl className="row small mb-0 detail-list">
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Full name</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">{purchase.buyer_full_name}</dd>
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Email</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">{purchase.buyer_email}</dd>
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Quantity</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">{purchase.quantity}</dd>
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Expected amount</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">{formatPeso(purchase.total_amount)}</dd>
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Amount on receipt</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">
                 {purchase.receipt_amount != null ? (
                   <>
                     {formatPeso(purchase.receipt_amount)}
@@ -306,8 +306,8 @@ export function PurchaseDetailPage() {
               </dd>
               {paid !== null ? (
                 <>
-                  <dt className="col-5 text-secondary fw-normal">Paid in total</dt>
-                  <dd className="col-7 fw-semibold">
+                  <dt className="col-12 col-sm-5 text-secondary fw-normal">Paid in total</dt>
+                  <dd className="col-12 col-sm-7 fw-semibold">
                     {formatPeso(paid)}
                     {balanceDue > 0 ? (
                       <span className="badge text-bg-danger ms-2">Owes {formatPeso(balanceDue)}</span>
@@ -332,8 +332,8 @@ export function PurchaseDetailPage() {
               ) : null}
               {topUps.length > 0 ? (
                 <>
-                  <dt className="col-5 text-secondary fw-normal">Extra receipts</dt>
-                  <dd className="col-7 fw-semibold">
+                  <dt className="col-12 col-sm-5 text-secondary fw-normal">Extra receipts</dt>
+                  <dd className="col-12 col-sm-7 fw-semibold">
                     <ul className="list-unstyled mb-0">
                       {topUps.map((item) => (
                         <li key={item.id} className="mb-1">
@@ -356,10 +356,10 @@ export function PurchaseDetailPage() {
                   </dd>
                 </>
               ) : null}
-              <dt className="col-5 text-secondary fw-normal">Paid with</dt>
-              <dd className="col-7 fw-semibold">{methodLabel(purchase.payment_method)}</dd>
-              <dt className="col-5 text-secondary fw-normal">{methodLabel(purchase.payment_method)} reference</dt>
-              <dd className="col-7 fw-semibold">
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Paid with</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">{methodLabel(purchase.payment_method)}</dd>
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">{methodLabel(purchase.payment_method)} reference</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">
                 {purchase.gcash_reference ? (
                   <>
                     <span className="mono">
@@ -374,28 +374,28 @@ export function PurchaseDetailPage() {
                   'Not supplied'
                 )}
               </dd>
-              <dt className="col-5 text-secondary fw-normal">Payment status</dt>
-              <dd className="col-7 fw-semibold">
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Payment status</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">
                 {purchase.status === 'PENDING'
                   ? 'For manual verification'
                   : purchase.status === 'APPROVED'
                     ? 'Checked and approved'
                     : 'Not accepted'}
               </dd>
-              <dt className="col-5 text-secondary fw-normal">Ticket numbers</dt>
-              <dd className="col-7 fw-semibold">
+              <dt className="col-12 col-sm-5 text-secondary fw-normal">Ticket numbers</dt>
+              <dd className="col-12 col-sm-7 fw-semibold">
                 {tickets.length > 0 ? <TicketChips numbers={tickets} /> : 'None assigned'}
               </dd>
               {purchase.reviewed_at ? (
                 <>
-                  <dt className="col-5 text-secondary fw-normal">Reviewed</dt>
-                  <dd className="col-7 fw-semibold">{formatDateTime(purchase.reviewed_at)}</dd>
+                  <dt className="col-12 col-sm-5 text-secondary fw-normal">Reviewed</dt>
+                  <dd className="col-12 col-sm-7 fw-semibold">{formatDateTime(purchase.reviewed_at)}</dd>
                 </>
               ) : null}
               {purchase.rejection_reason ? (
                 <>
-                  <dt className="col-5 text-secondary fw-normal">Rejection reason</dt>
-                  <dd className="col-7 fw-semibold">{purchase.rejection_reason}</dd>
+                  <dt className="col-12 col-sm-5 text-secondary fw-normal">Rejection reason</dt>
+                  <dd className="col-12 col-sm-7 fw-semibold">{purchase.rejection_reason}</dd>
                 </>
               ) : null}
             </dl>

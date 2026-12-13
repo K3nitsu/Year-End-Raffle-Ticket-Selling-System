@@ -174,7 +174,7 @@ export function PurchasesPage() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Name, email, reference or payment ref"
+              placeholder="Name, email or reference"
             />
           </div>
           <div className="col-6 col-md-2">
@@ -212,7 +212,7 @@ export function PurchasesPage() {
               <option value="oldest">Oldest first</option>
             </select>
           </div>
-          <div className="col-6 col-md-2">
+          <div className="col-12 col-md-2">
             <button className="btn btn-primary btn-sm w-100" type="submit">
               Apply
             </button>
