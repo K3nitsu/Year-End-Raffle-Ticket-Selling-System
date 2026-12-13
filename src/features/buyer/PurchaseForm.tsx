@@ -57,6 +57,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   const [preview, setPreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const [reference, setReference] = useState<string | null>(null);
@@ -85,6 +86,14 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   const topUpHours = availability.reservation_hours || settings.reservation_hours || 24;
   const [shortAck, setShortAck] = useState(false);
   const [shortAckError, setShortAckError] = useState(false);
+
+  // The error sits next to the Send button. Bring it into view so a buyer on a
+  // phone sees why the order did not go through.
+  useEffect(() => {
+    if (!serverError) return;
+    errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    errorRef.current?.focus?.({ preventScroll: true });
+  }, [serverError]);
 
   useEffect(() => {
     if (!file) {
@@ -221,6 +230,12 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
 
     if (error) {
       const message = safeErrorMessage(error);
+      if (/already used for another purchase/i.test(message)) {
+        const reused = `This ${methodName} receipt was already used for another order. Each receipt can be used only once. To buy more raffle tickets, send a new payment and upload that new receipt.`;
+        setFileError(reused);
+        setServerError(reused);
+        return;
+      }
       setServerError(message);
       // The live count changed (someone else reserved tickets): refresh it.
       if (/not enough tickets|sales are closed|not ready/i.test(message)) onCapacityChanged?.();
@@ -245,12 +260,6 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your raffle tickets</h2>
       <p className="small text-secondary mb-4">No account needed. Pay with GCash or Maya, then upload your receipt.</p>
-
-      {serverError ? (
-        <div className="alert alert-danger small py-2" role="alert">
-          {serverError}
-        </div>
-      ) : null}
 
       <p className="form-step">
         <span className="num">1</span>Your details
@@ -563,6 +572,13 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           <div className="invalid-feedback d-block">{errors.termsAccepted.message}</div>
         ) : null}
       </div>
+
+      {serverError ? (
+        <div ref={errorRef} tabIndex={-1} className="alert alert-danger small py-2" role="alert">
+          <strong className="d-block">Your order was not sent.</strong>
+          {serverError}
+        </div>
+      ) : null}
 
       <button type="submit" className="btn btn-primary btn-lg w-100" disabled={isSubmitting || reading || belowOneTicket}>
         {isSubmitting ? (
