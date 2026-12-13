@@ -105,7 +105,7 @@ export function buildReceivedEmail(data: ReceivedEmailData): BuiltEmail {
     next.push('We will check your payment. You will get another email when it is approved.');
   }
   if (change > 0) {
-    next.push(`You paid ${peso(change)} more than the total. Ask SSC staff for your change.`);
+    next.push(`You paid ${peso(change)} more than the total. Ask ACEL staff for your change.`);
   }
 
   const text = [
@@ -180,7 +180,7 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
     `Raffle tickets: ${data.quantity}`,
     `Paid: ${peso(data.amountPaid)}`,
     ...(data.drawAt ? [`Draw: ${data.drawAt}`] : []),
-    ...(change > 0 ? ['', `Ask SSC staff for your change of ${peso(change)}.`] : []),
+    ...(change > 0 ? ['', `Ask ACEL staff for your change of ${peso(change)}.`] : []),
     ...(pictureNote(data) ? ['', pictureNote(data)] : []),
     '',
     'Keep this email. It shows these numbers are yours.',
@@ -202,7 +202,7 @@ export function buildApprovalEmail(data: ApprovalEmailData): BuiltEmail {
       row('Paid', peso(data.amountPaid)),
       ...(data.drawAt ? [row('Draw', data.drawAt)] : []),
       '</table>',
-      ...(change > 0 ? [para(`Ask SSC staff for your change of ${peso(change)}.`, 'font-weight:600;')] : []),
+      ...(change > 0 ? [para(`Ask ACEL staff for your change of ${peso(change)}.`, 'font-weight:600;')] : []),
       ...(pictureNote(data) ? [para(pictureNote(data))] : []),
       para('Keep this email. It shows these numbers are yours.'),
       ...(data.statusUrl ? [button('Check your order', data.statusUrl)] : []),
