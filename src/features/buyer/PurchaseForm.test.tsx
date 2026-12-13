@@ -32,7 +32,7 @@ import { PurchaseForm } from './PurchaseForm';
 const settings = { ticket_price: 20, reservation_hours: 24 } as unknown as RaffleSettings;
 const availability = { available: 100, reservation_hours: 24, sales_status: 'OPEN' } as unknown as Availability;
 
-async function fillAndSend(options: { otherApp?: boolean } = {}) {
+async function fillAndSend(options: { beforeSend?: () => Promise<void> } = {}) {
   const user = userEvent.setup();
   render(
     <MemoryRouter>
@@ -50,9 +50,10 @@ async function fillAndSend(options: { otherApp?: boolean } = {}) {
   await user.type(screen.getByLabelText(/full name/i), 'Juan Dela Cruz');
   const file = new File([new Uint8Array([137, 80, 78, 71])], 'receipt.png', { type: 'image/png' });
   await user.upload(screen.getByLabelText(/receipt screenshot/i), file);
-  if (!options.otherApp) await screen.findByText(/Ref No\. found|found:/i);
+  await screen.findByText(/Ref No\. found|found:/i);
   await user.click(screen.getByLabelText(/this is my receipt/i));
   await user.click(screen.getByLabelText(/i agree to the/i));
+  await options.beforeSend?.();
   await user.click(screen.getByRole('button', { name: /send order/i }));
 }
 
@@ -98,12 +99,25 @@ describe('PurchaseForm repeat purchase', () => {
     );
   });
 
-  it('rejects a receipt from another app before anything is sent', async () => {
-    readReceipt.mockResolvedValue({ reference: '1234567890', amount: 20, text: 'BPI\nInstaPay transfer\nReference No. 1234567890' });
-    await fillAndSend({ otherApp: true });
+  it('lets a receipt from another app through and marks it for a hand check', async () => {
+    readReceipt.mockResolvedValue({
+      reference: '1234567890',
+      amount: 20,
+      text: 'BPI\nInstaPay transfer\nReference No. 1234567890',
+      otherApp: 'BPI',
+    });
+    rpc.mockImplementation(async (name: string) =>
+      name === 'create_purchase'
+        ? { data: { purchase_reference: 'RF-1', status_token: 't'.repeat(40), duplicate: false }, error: null }
+        : { data: null, error: null },
+    );
+    await fillAndSend({
+      beforeSend: async () => {
+        expect(await screen.findByText(/looks like a BPI receipt\. You can still send it/i)).toBeInTheDocument();
+      },
+    });
 
-    expect(await screen.findAllByText(/looks like a BPI receipt\. We only accept GCash and Maya/i)).not.toHaveLength(0);
-    expect(upload).not.toHaveBeenCalled();
-    expect(rpc).not.toHaveBeenCalled();
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('mark_receipt_app', { p_token: 't'.repeat(40), p_app: 'BPI' }));
+    expect(upload).toHaveBeenCalled();
   });
 });

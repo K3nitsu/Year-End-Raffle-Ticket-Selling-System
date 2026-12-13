@@ -4,7 +4,6 @@ import { formatDateTime, relativeExpiry } from '../../lib/format';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import { readReceipt } from '../../lib/ocr';
-import { detectOtherPaymentApp, otherAppMessage } from '../../lib/acceptedApps';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
 import { CopyButton } from '../../components/UI';
@@ -70,10 +69,7 @@ export function TopUpForm({ access, accounts, balanceDue, dueAt, onPaid }: Props
     try {
       const result = await readReceipt(next, useMethod);
       if (run !== readRun.current) return;
-      const otherApp = result.otherApp ?? detectOtherPaymentApp(result.text);
-      if (otherApp) {
-        setError(otherAppMessage(otherApp));
-      } else if (!result.reference) {
+      if (!result.reference) {
         setError(
           `We could not read the ${REFERENCE_LABELS[useMethod]} in this ${METHOD_LABELS[useMethod]} screenshot. Check the payment app you picked and upload the full receipt, not cropped.`,
         );

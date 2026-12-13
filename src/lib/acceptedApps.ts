@@ -1,7 +1,7 @@
 /**
- * Only GCash and Maya receipts are accepted. Other apps can pay a QR Ph code
- * too (banks, ShopeePay, GoTyme...), so the receipt text is checked for the
- * name of another app before an order is sent.
+ * GCash and Maya receipts are checked fastest. Other apps can pay the QR Ph
+ * code too (banks, ShopeePay, GoTyme...): such a receipt is still accepted,
+ * but the order is marked so staff check the GCash history by hand.
  */
 const OTHER_APPS: Array<[name: string, pattern: RegExp]> = [
   ['GoTyme', /\bgo\s?tyme\b/i],
@@ -38,5 +38,5 @@ export function detectOtherPaymentApp(ocrText: string | null | undefined): strin
 }
 
 export function otherAppMessage(app: string): string {
-  return `This looks like a ${app} receipt. We only accept GCash and Maya. Pay with GCash or Maya, then upload that receipt.`;
+  return `This looks like a ${app} receipt. You can still send it, but SSC staff will check your payment by hand first, so approval may take longer.`;
 }

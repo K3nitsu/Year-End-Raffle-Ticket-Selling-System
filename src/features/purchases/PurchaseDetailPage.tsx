@@ -280,6 +280,15 @@ export function PurchaseDetailPage() {
 
       <div className="row g-3">
         <div className="col-lg-7">
+          {purchase.receipt_app ? (
+            <div className="alert alert-warning small mb-3" role="note">
+              <strong className="d-block mb-1">{purchase.receipt_app} receipt: check GCash by hand</strong>
+              The buyer paid with {purchase.receipt_app}, not GCash or Maya. Before approving, open the GCash app and find
+              an incoming <strong>{formatPeso(purchase.receipt_amount ?? purchase.total_amount)}</strong> at about{' '}
+              <strong>{formatDateTime(purchase.created_at)}</strong>. The bank&apos;s Ref No. will not match GCash. Not
+              there? Reject it.
+            </div>
+          ) : null}
           <div className="card-clean p-4 mb-3">
             <h2 className="section-title mb-3">Buyer and payment</h2>
             <dl className="row small mb-0">
@@ -357,7 +366,9 @@ export function PurchaseDetailPage() {
                 </>
               ) : null}
               <dt className="col-5 text-secondary fw-normal">Paid with</dt>
-              <dd className="col-7 fw-semibold">{methodLabel(purchase.payment_method)}</dd>
+              <dd className="col-7 fw-semibold">
+                {purchase.receipt_app ? `${purchase.receipt_app} (not GCash or Maya)` : methodLabel(purchase.payment_method)}
+              </dd>
               <dt className="col-5 text-secondary fw-normal">{methodLabel(purchase.payment_method)} reference</dt>
               <dd className="col-7 fw-semibold">
                 {purchase.gcash_reference ? (
