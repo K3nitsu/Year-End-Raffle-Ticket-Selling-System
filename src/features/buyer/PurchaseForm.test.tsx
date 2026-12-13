@@ -17,9 +17,8 @@ vi.mock('../../lib/supabase', () => {
   };
 });
 
-vi.mock('../../lib/ocr', () => ({
-  readReceipt: vi.fn(async () => ({ reference: '1234567890123', amount: 20 })),
-}));
+const { readReceipt } = vi.hoisted(() => ({ readReceipt: vi.fn() }));
+vi.mock('../../lib/ocr', () => ({ readReceipt }));
 
 vi.mock('../../lib/files', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/files')>();
@@ -33,7 +32,7 @@ import { PurchaseForm } from './PurchaseForm';
 const settings = { ticket_price: 20, reservation_hours: 24 } as unknown as RaffleSettings;
 const availability = { available: 100, reservation_hours: 24, sales_status: 'OPEN' } as unknown as Availability;
 
-async function fillAndSend() {
+async function fillAndSend(options: { otherApp?: boolean } = {}) {
   const user = userEvent.setup();
   render(
     <MemoryRouter>
@@ -51,7 +50,7 @@ async function fillAndSend() {
   await user.type(screen.getByLabelText(/full name/i), 'Juan Dela Cruz');
   const file = new File([new Uint8Array([137, 80, 78, 71])], 'receipt.png', { type: 'image/png' });
   await user.upload(screen.getByLabelText(/receipt screenshot/i), file);
-  await screen.findByText(/Ref No\. found|found:/i);
+  if (!options.otherApp) await screen.findByText(/Ref No\. found|found:/i);
   await user.click(screen.getByLabelText(/this is my receipt/i));
   await user.click(screen.getByLabelText(/i agree to the/i));
   await user.click(screen.getByRole('button', { name: /send order/i }));
@@ -62,6 +61,8 @@ describe('PurchaseForm repeat purchase', () => {
     rpc.mockReset();
     upload.mockReset();
     upload.mockResolvedValue({ error: null });
+    readReceipt.mockReset();
+    readReceipt.mockResolvedValue({ reference: '1234567890123', amount: 20, text: 'GCash\nRef No. 1234 567 890123' });
     Element.prototype.scrollIntoView = vi.fn();
     URL.createObjectURL = vi.fn(() => 'blob:preview');
     URL.revokeObjectURL = vi.fn();
@@ -95,5 +96,14 @@ describe('PurchaseForm repeat purchase', () => {
         /3 purchases waiting for review/i,
       ),
     );
+  });
+
+  it('rejects a receipt from another app before anything is sent', async () => {
+    readReceipt.mockResolvedValue({ reference: '1234567890', amount: 20, text: 'BPI\nInstaPay transfer\nReference No. 1234567890' });
+    await fillAndSend({ otherApp: true });
+
+    expect(await screen.findAllByText(/looks like a BPI receipt\. We only accept GCash and Maya/i)).not.toHaveLength(0);
+    expect(upload).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

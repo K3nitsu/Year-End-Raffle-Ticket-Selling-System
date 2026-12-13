@@ -7,6 +7,7 @@ import { computeTotal, formatPeso } from '../../lib/pricing';
 import { safeProofPath, sniffImageType, validateProofFile } from '../../lib/files';
 import { PROOF_BUCKET, safeErrorMessage, supabase } from '../../lib/supabase';
 import { readReceipt } from '../../lib/ocr';
+import { detectOtherPaymentApp, otherAppMessage } from '../../lib/acceptedApps';
 import { formatPaymentReference } from '../../lib/gcashReference';
 import { METHOD_LABELS, REFERENCE_LABELS, type PaymentAccount, type PaymentMethod } from '../../lib/paymentMethods';
 import type { Availability, CreatePurchaseResult, RaffleSettings } from '../../types';
@@ -131,7 +132,10 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
         if (run === readRun.current) setReadProgress(fraction);
       });
       if (run !== readRun.current) return;
-      if (!result.reference) {
+      const otherApp = detectOtherPaymentApp(result.text);
+      if (otherApp) {
+        setFileError(otherAppMessage(otherApp));
+      } else if (!result.reference) {
         setFileError(
           `We could not read the ${refLabel} in this ${methodName} screenshot. Check that you picked the right payment app, then upload the full receipt, not cropped, with the ${refLabel} clearly visible. If it still fails, you can buy in person at the SSC Office.`,
         );
@@ -180,6 +184,10 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
       return;
     }
     if (reading) return;
+    if (fileError) {
+      setServerError(fileError);
+      return;
+    }
     if (!reference || receiptAmount === null) {
       setFileError(
         `We could not read the ${refLabel} and amount in this screenshot. Upload the full receipt, not cropped.`,
@@ -259,7 +267,10 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
   return (
     <form className="card-clean p-4" onSubmit={handleSubmit(onSubmit)} noValidate>
       <h2 className="section-title mb-1">Buy your raffle tickets</h2>
-      <p className="small text-secondary mb-4">No account needed. Pay with GCash or Maya, then upload your receipt.</p>
+      <p className="small text-secondary mb-2">No account needed. Pay, then upload your receipt.</p>
+      <p className="accepted-apps mb-4">
+        <span aria-hidden="true">{'\u2713'}</span> We accept <strong>GCash</strong> and <strong>Maya</strong> only
+      </p>
 
       <p className="form-step">
         <span className="num">1</span>Your details
@@ -509,7 +520,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
           </>
         ) : null}
         <div className="form-text">
-          Show the whole receipt, with the Ref No. and amount clear. Each receipt can be used once.
+          GCash or Maya receipts only. Show the whole receipt, with the Ref No. and amount clear. Each receipt can be used once.
         </div>
       </div>
 
