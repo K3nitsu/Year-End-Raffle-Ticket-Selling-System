@@ -55,7 +55,11 @@ Deno.serve(async (request) => {
     action: 'BUYER_EMAIL_SENT',
     target_type: 'purchase',
     target_id: purchaseId,
-    metadata: { brevo_message_id: result.messageId },
+    metadata: {
+      brevo_message_id: result.messageId,
+      recipient_email: purchase.buyer_email,
+      subject,
+    },
   });
   if (auditError) console.error('Could not record buyer email in the audit log.', auditError.code);
   return json({ accepted: true });
