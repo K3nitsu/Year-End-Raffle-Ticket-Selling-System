@@ -6,6 +6,7 @@
 //   - anyone else (the buy page, right after submit): only fresh "order received" jobs
 // Each job is claimed before sending, so two runs at the same time never send it twice.
 // A failure never changes the purchase or ticket rows.
+import { isBrevoConfigured, sendWithBrevo, SENDER_EMAIL, SENDER_NAME } from '../_shared/brevo.ts';
 import { corsHeaders, json } from '../_shared/http.ts';
 import { requireStaff, serviceClient } from '../_shared/auth.ts';
 import {
@@ -17,9 +18,6 @@ import {
 } from '../_shared/emails.ts';
 import { renderTicketAttachments, type TicketAttachment } from '../_shared/ticket-render.ts';
 
-const BREVO_API_KEY = Deno.env.get('BREVO_API_KEY') ?? '';
-const SENDER_EMAIL = Deno.env.get('BREVO_SENDER_EMAIL') ?? '';
-const SENDER_NAME = Deno.env.get('BREVO_SENDER_NAME') ?? 'MPC Year-End Convocation 2026 Raffle';
 const MAX_ATTEMPTS = 5;
 // Ticket pictures cost CPU (about 0.07 s each) and edge functions get ~2 s of
 // CPU per run. One email carries at most 10 pictures. A run starts another
@@ -50,30 +48,6 @@ interface OutboxJob {
   attempt_count: number;
 }
 
-async function sendWithBrevo(payload: unknown): Promise<{ messageId?: string; error?: string }> {
-  try {
-    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': BREVO_API_KEY,
-        'content-type': 'application/json',
-        accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      return { error: `Brevo rejected the request (HTTP ${response.status}).` };
-    }
-    const data = await response.json().catch(() => ({}));
-    // A 2xx means Brevo accepted the email. Never treat it as a failure just
-    // because the body had no messageId: that would retry and send it twice.
-    return { messageId: typeof data?.messageId === 'string' ? data.messageId : 'accepted' };
-  } catch {
-    return { error: 'Brevo could not be reached.' };
-  }
-}
-
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -98,7 +72,7 @@ Deno.serve(async (request) => {
     }
   }
 
-  if (!BREVO_API_KEY || !SENDER_EMAIL) {
+  if (!isBrevoConfigured) {
     return json({ error: 'Brevo is not configured on the server.' }, 503);
   }
 

@@ -128,8 +128,14 @@ sender configuration in any `VITE_*` variable.
    supabase functions deploy get-payment-proof-url
    supabase functions deploy create-staff
    supabase functions deploy process-email-outbox
+   supabase functions deploy send-buyer-email --no-verify-jwt
    supabase functions deploy expire-reservations
    ```
+   In **Staff → Compose email**, Super Admins and Approval Admins can look up a
+   buyer by purchase reference and send a custom plain-text email. The function
+   checks the caller’s staff role and uses the same Brevo sender as automated
+   emails. Replies go to the organizer contact email when configured.
+
 4. Schedule the two jobs (Dashboard, Integrations, Cron, or pg_cron):
    - `process-email-outbox` every 1 minute.
    - `expire-reservations` every 15 minutes.

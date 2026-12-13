@@ -61,6 +61,7 @@ const NAV_ITEMS = [
   { to: '/staff/inventory', label: 'Raffle tickets', icon: '#', end: false, permission: null },
   { to: '/staff/settings', label: 'Raffle settings', icon: '\u2699', end: false, permission: 'settings:edit' as const },
   { to: '/staff/team', label: 'Staff accounts', icon: '\u263A', end: false, permission: 'staff:manage' as const },
+  { to: '/staff/compose-email', label: 'Compose email', icon: '\u2709', end: false, permission: 'purchase:review' as const },
   { to: '/staff/emails', label: 'Email delivery', icon: '\u2709', end: false, permission: 'email:view' as const },
   { to: '/staff/audit', label: 'Audit log', icon: '\u2261', end: false, permission: 'audit:view' as const },
 ];

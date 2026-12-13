@@ -13,6 +13,7 @@ import { InventoryPage } from './features/inventory/InventoryPage';
 import { StaffPage } from './features/staff/StaffPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { AuditPage } from './features/audit/AuditPage';
+import { ComposeEmailPage } from './features/emails/ComposeEmailPage';
 import { EmailOutboxPage } from './features/emails/EmailOutboxPage';
 import { PrivacyPage, TermsPage } from './features/legal/LegalPages';
 
@@ -122,6 +123,14 @@ export default function App() {
             element={
               <RequireRole roles={['SUPER_ADMIN']}>
                 <AuditPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="compose-email"
+            element={
+              <RequireRole roles={['SUPER_ADMIN', 'APPROVAL_ADMIN']}>
+                <ComposeEmailPage />
               </RequireRole>
             }
           />
