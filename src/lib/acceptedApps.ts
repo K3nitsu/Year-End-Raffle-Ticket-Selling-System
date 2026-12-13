@@ -38,5 +38,5 @@ export function detectOtherPaymentApp(ocrText: string | null | undefined): strin
 }
 
 export function otherAppMessage(app: string): string {
-  return `This looks like a ${app} receipt. You can still send it, but SSC staff will check your payment by hand first, so approval may take longer.`;
+  return `This looks like a ${app} receipt. You can still send it, but an Admin will check your payment by hand first, so approval may take longer.`;
 }
