@@ -132,7 +132,7 @@ export function PurchaseForm({ settings, accounts, method, onMethodChange, avail
         if (run === readRun.current) setReadProgress(fraction);
       });
       if (run !== readRun.current) return;
-      const otherApp = detectOtherPaymentApp(result.text);
+      const otherApp = result.otherApp ?? detectOtherPaymentApp(result.text);
       if (otherApp) {
         setFileError(otherAppMessage(otherApp));
       } else if (!result.reference) {

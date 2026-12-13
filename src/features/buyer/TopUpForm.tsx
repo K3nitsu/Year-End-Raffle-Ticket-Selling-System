@@ -70,7 +70,7 @@ export function TopUpForm({ access, accounts, balanceDue, dueAt, onPaid }: Props
     try {
       const result = await readReceipt(next, useMethod);
       if (run !== readRun.current) return;
-      const otherApp = detectOtherPaymentApp(result.text);
+      const otherApp = result.otherApp ?? detectOtherPaymentApp(result.text);
       if (otherApp) {
         setError(otherAppMessage(otherApp));
       } else if (!result.reference) {
